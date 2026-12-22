@@ -1,6 +1,7 @@
 import {
   AngularNodeAppEngine,
   createNodeRequestHandler,
+  isMainModule,
   writeResponseToNodeResponse,
 } from '@angular/ssr/node';
 import express from 'express';
@@ -125,7 +126,11 @@ app.use((req, res, next) => {
   angularApp.handle(req).then((response) => (response ? writeResponseToNodeResponse(response, res) : next())).catch(next);
 });
 
-const port = Number(process.env['PORT'] || 3000);
-app.listen(port, '0.0.0.0', () => { console.log(`SOHEL ENTERPRISE ERP server listening on http://0.0.0.0:${port}`); });
+if (isMainModule(import.meta.url)) {
+  const port = Number(process.env['PORT'] || 3000);
+  app.listen(port, '0.0.0.0', () => {
+    console.log(`SOHEL ENTERPRISE ERP server listening on http://0.0.0.0:${port}`);
+  });
+}
 
 export const reqHandler = createNodeRequestHandler(app);

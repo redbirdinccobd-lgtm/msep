@@ -6,16 +6,31 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   standalone: true,
   template: `
     <div class="inline-flex items-center gap-3 select-none">
-      <div class="relative shrink-0 overflow-hidden rounded-xl border border-slate-400/20 bg-[#070d18] flex items-center justify-center" [style.width.px]="size()" [style.height.px]="size()">
-        <img src="/sohel-logo.jpg" alt="SOHEL ENTERPRISE Logo" class="w-full h-full object-cover" [class.grayscale]="monochrome()" />
+      <div
+        class="relative shrink-0 overflow-hidden rounded-xl border bg-[#0e192b] flex items-center justify-center"
+        [class]="darkText() ? 'border-slate-300' : 'border-rose-300/20'"
+        [style.width.px]="size()"
+        [style.height.px]="size()">
+        <img
+          src="/sohel-logo.jpg"
+          alt="SOHEL ENTERPRISE emblem"
+          referrerPolicy="no-referrer"
+          class="w-full h-full object-cover"
+          [class.grayscale]="monochrome()" />
       </div>
       @if (showWordmark()) {
         <div class="flex flex-col leading-none">
-          <span class="font-extrabold tracking-tight" [class]="darkText() ? 'text-slate-900' : 'text-slate-100'" [style.font-size.px]="Math.max(13, Math.round(size() * 0.36))">
-            SOHEL <span [class]="darkText() ? 'text-sky-700' : 'text-sky-400'">ENTERPRISE</span>
+          <span
+            class="font-extrabold tracking-tight whitespace-nowrap"
+            [class]="darkText() ? 'text-slate-900' : 'text-slate-100'"
+            [style.font-size.px]="Math.max(13, Math.round(size() * 0.38))">
+            SOHEL <span [class]="darkText() ? 'text-[#8f344e]' : 'text-[#e28fa6]'">ENTERPRISE</span>
           </span>
           @if (subtitle()) {
-            <span class="font-semibold tracking-wider uppercase mt-1" [class]="darkText() ? 'text-slate-500' : 'text-slate-400'" [style.font-size.px]="Math.max(9, Math.round(size() * 0.21))">
+            <span
+              class="font-semibold tracking-wider uppercase mt-1 whitespace-nowrap"
+              [class]="darkText() ? 'text-slate-500' : 'text-slate-400'"
+              [style.font-size.px]="Math.max(9, Math.round(size() * 0.21))">
               {{ subtitle() }}
             </span>
           }
@@ -27,7 +42,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 export class BrandLogoComponent {
   size = input<number>(40);
   showWordmark = input<boolean>(true);
-  subtitle = input<string>('Plumbing & Contractor ERP');
+  subtitle = input<string>('Plumbing & Sanitary Contractors');
   darkText = input<boolean>(false);
   monochrome = input<boolean>(false);
   protected readonly Math = Math;

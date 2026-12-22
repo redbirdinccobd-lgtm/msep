@@ -14,7 +14,7 @@ interface BrowserSpeechRecognition {
   maxAlternatives: number;
   start(): void;
   stop(): void;
-  onresult: ((ev: { results: { [i: number]: { [j: number]: { transcript: string } } } }) => void) | null;
+  onresult: ((ev: { results: Record<number, Record<number, { transcript: string }>> }) => void) | null;
   onerror: (() => void) | null;
   onend: (() => void) | null;
 }
@@ -35,7 +35,7 @@ interface BrowserSpeechRecognition {
           <button type="button" (click)="lang.set('bn')" [class]="lang() === 'bn' ? 'se-btn-primary text-xs py-1.5 px-3' : 'se-btn-secondary text-xs py-1.5 px-3'">বাংলা</button>
           <button type="button" (click)="lang.set('en')" [class]="lang() === 'en' ? 'se-btn-primary text-xs py-1.5 px-3' : 'se-btn-secondary text-xs py-1.5 px-3'">English</button>
           <button type="button" (click)="autoSpeak.set(!autoSpeak())" class="se-btn-secondary text-xs py-1.5 px-3">
-            <mat-icon class="!text-base" [class]="autoSpeak() ? 'text-sky-400' : 'text-slate-500'">{{ autoSpeak() ? 'volume_up' : 'volume_off' }}</mat-icon>
+            <mat-icon class="!text-base" [class]="autoSpeak() ? 'text-[#e28fa6]' : 'text-slate-500'">{{ autoSpeak() ? 'volume_up' : 'volume_off' }}</mat-icon>
             <span>TTS</span>
           </button>
         </div>
@@ -45,20 +45,20 @@ interface BrowserSpeechRecognition {
         @for (m of messages(); track $index) {
           <div class="flex" [class]="m.role === 'user' ? 'justify-end' : 'justify-start'">
             <div class="max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed"
-              [class]="m.role === 'user' ? 'bg-sky-500/20 border border-sky-400/30 text-slate-100' : 'bg-[#080f1c] border border-slate-400/15 text-slate-200'">
+              [class]="m.role === 'user' ? 'bg-[#8f344e]/25 border border-[#c96c86]/35 text-slate-100' : 'bg-[#0b1426] border border-slate-400/15 text-slate-200'">
               <p class="whitespace-pre-wrap">{{ m.text }}</p>
               <p class="text-[10px] text-slate-500 mt-1 font-mono">{{ m.time }}</p>
             </div>
           </div>
         }
         @if (busy()) {
-          <div class="text-xs text-sky-400 flex items-center gap-2"><mat-icon class="!text-base animate-spin">autorenew</mat-icon><span>Analyzing live ERP data...</span></div>
+          <div class="text-xs text-[#e28fa6] flex items-center gap-2"><mat-icon class="!text-base animate-spin">autorenew</mat-icon><span>Analyzing live ERP data...</span></div>
         }
       </div>
 
       <div class="flex flex-wrap gap-2">
         @for (q of quickPrompts; track q) {
-          <button type="button" (click)="send(q)" [disabled]="busy()" class="text-[11px] px-3 py-1.5 rounded-xl bg-[#080f1c] hover:bg-[#132035] border border-slate-400/15 text-slate-300">{{ q }}</button>
+          <button type="button" (click)="send(q)" [disabled]="busy()" class="text-[11px] px-3 py-1.5 rounded-xl bg-[#0b1426] hover:bg-[#15243c] border border-slate-400/15 text-slate-300">{{ q }}</button>
         }
       </div>
 

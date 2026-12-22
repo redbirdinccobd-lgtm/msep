@@ -438,9 +438,10 @@ export class ErpChecklistComponent {
   }
 
   async emitChecklistDoc() {
-    const selected = this.items().filter((i) => i.status === 'Selected');
-    if (selected.length === 0) {
-      this.notify.warning('Select at least one item to generate A4 PDF.');
+    const all = this.items();
+    const selected = all.filter((i) => i.status === 'Selected');
+    if (all.length === 0) {
+      this.notify.warning('চেকলিস্টে কোনো মালামাল নেই।');
       return;
     }
     const total = selected.reduce((sum, i) => sum + (Number(i.qty) || 0) * (Number(i.unitPrice) || 0), 0);
@@ -449,8 +450,8 @@ export class ErpChecklistComponent {
       const issued = await this.data.issueOfficialDocument({
         refNo,
         docType: 'Project Report',
-        title: 'Sanitary & Plumbing Materials Checklist & Cost Estimate',
-        partyName: 'SOHEL ENTERPRISE Site Operations',
+        title: 'স্যানিটারি ও প্লাম্বিং ফিনিশিং চেকলিস্ট এবং প্রাক্কলন',
+        partyName: 'সম্মানিত সাইট মালিক ও সুপারভাইজার',
         amount: total,
         status: 'Approved',
       });
@@ -458,29 +459,37 @@ export class ErpChecklistComponent {
       this.openDoc.emit({
         refNo: issued.refNo,
         docType: 'Project Report',
-        title: issued.title,
+        title: 'স্যানিটারি ও প্লাম্বিং ফিনিশিং চেকলিস্ট এবং প্রাক্কলন',
         issuedAt: issued.issuedAt,
         status: issued.status,
         checksum: issued.checksum,
-        partyName: 'Valued Client / Site Supervisor',
-        rows: selected.map((i) => ({
-          label: `${i.name} (${i.bengaliName})`,
+        language: 'bn',
+        isChecklist: true,
+        partyName: 'সম্মানিত সাইট মালিক ও সুপারভাইজার',
+        partyAddress: 'সাইট লোকেশন · ফরিদপুর সদর',
+        ownerName: 'মোঃ সোহেল রানা',
+        ownerTitle: 'প্রোপাইটার · Proprietor',
+        notes: 'এই চেকলিস্ট অনুযায়ী সাইটে সমস্ত স্যানিটারি ফিটিংস ও পাইপলাইন প্রেশার টেস্টের মাধ্যমে সম্পন্ন করা হবে।',
+        rows: all.map((i) => ({
+          label: `${i.bengaliName} (${i.name})`,
           category: i.category,
           qty: i.qty,
           unit: i.unit,
           rate: i.unitPrice,
           total: (Number(i.qty) || 0) * (Number(i.unitPrice) || 0),
+          checkStatus: i.status,
+          remarks: i.status === 'Selected' ? 'অনুমোদিত / বাছাইকৃত' : 'যাচাই বাকি',
         })),
         subtotal: total,
         grandTotal: total,
-        companyName: s.companyName,
-        companyAddress: s.address,
-        companyPhone: s.phone,
-        companyEmail: s.email,
+        companyName: s.companyName || 'মেসার্স সোহেল এন্টারপ্রাইজ',
+        companyAddress: s.address || 'ফরিদপুর সদর উপজেলা, ফরিদপুর, বাংলাদেশ',
+        companyPhone: s.phone || '+880 1721-645608',
+        companyEmail: s.email || 'connect.info@gmail.com',
       });
-      this.notify.success('A4 Checklist PDF preview ready.');
+      this.notify.success('স্যানিটারি ফিনিশিং চেকলিস্ট এ-৪ প্রিভিউ প্রস্তুত।');
     } catch {
-      this.notify.error('Failed to generate A4 PDF.');
+      this.notify.error('চেকলিস্ট এ-৪ প্রিভিউ তৈরি করা যায়নি।');
     }
   }
 }

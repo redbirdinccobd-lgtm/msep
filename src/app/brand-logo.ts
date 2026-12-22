@@ -15,7 +15,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
           src="/sohel-logo.jpg"
           alt="SOHEL ENTERPRISE emblem"
           referrerPolicy="no-referrer"
-          class="w-full h-full object-cover"
+          class="w-full h-full object-contain p-0.5"
           [class.grayscale]="monochrome()" />
       </div>
       @if (showWordmark()) {

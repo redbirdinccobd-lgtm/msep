@@ -22,6 +22,7 @@ import { ErpDocumentsComponent } from './erp-documents';
 import { ErpAiComponent } from './erp-ai';
 import { ErpReportsComponent } from './erp-reports';
 import { ErpSettingsComponent } from './erp-settings';
+import { AdvancedCalculatorComponent } from './advanced-calculator';
 
 interface NavItem {
   id: string;
@@ -38,7 +39,7 @@ interface NavItem {
     CommonModule, FormsModule, MatIconModule, BrandLogoComponent, AuthComponent, DocumentEngineComponent,
     ErpOverviewComponent, ErpProjectsComponent, ErpChecklistComponent, ErpContractorsComponent, ErpWorkersComponent,
     ErpAttendanceComponent, ErpQuotationsComponent, ErpMaterialsComponent, ErpAccountsComponent,
-    ErpDocumentsComponent, ErpAiComponent, ErpReportsComponent, ErpSettingsComponent,
+    ErpDocumentsComponent, ErpAiComponent, ErpReportsComponent, ErpSettingsComponent, AdvancedCalculatorComponent,
   ],
   template: `
     <div class="fixed top-4 right-4 z-[700] flex flex-col gap-2 max-w-xs w-full pointer-events-none">
@@ -197,6 +198,7 @@ interface NavItem {
               @case ('workers') { <app-erp-workers /> }
               @case ('attendance') { <app-erp-attendance (openDoc)="activeDoc.set($event)" /> }
               @case ('quotations') { <app-erp-quotations (openDoc)="activeDoc.set($event)" /> }
+              @case ('calculator') { <app-advanced-calculator /> }
               @case ('materials') { <app-erp-materials (openDoc)="activeDoc.set($event)" /> }
               @case ('accounts') { <app-erp-accounts (openDoc)="activeDoc.set($event)" /> }
               @case ('documents') { <app-erp-documents (openDoc)="activeDoc.set($event)" /> }
@@ -245,6 +247,7 @@ export class DashboardComponent {
     { id: 'projects', label: 'Projects', bnLabel: 'সাইটসমূহ', icon: 'engineering' },
     { id: 'checklist', label: 'Sanitary Checklist', bnLabel: 'চেকলিস্ট', icon: 'checklist' },
     { id: 'quotations', label: 'Quotations', bnLabel: 'কোটেশন', icon: 'request_quote' },
+    { id: 'calculator', label: 'Cost Calculator', bnLabel: 'খরচ ক্যালকুলেটর', icon: 'calculate' },
     { id: 'attendance', label: 'Attendance', bnLabel: 'হাজিরা', icon: 'fact_check' },
     { id: 'workers', label: 'Workers', bnLabel: 'কর্মচারী', icon: 'badge' },
     { id: 'contractors', label: 'Contractors', bnLabel: 'ঠিকাদার', icon: 'handshake' },

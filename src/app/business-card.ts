@@ -97,13 +97,12 @@ const CONTACT = {
             <div class="relative z-10 space-y-8">
               <div class="flex items-center gap-3.5">
                 <div
-                  class="biz-mark w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 shadow-lg"
-                  [class]="cardTheme() === 'navy' ? 'bg-gradient-to-br from-[#16d9f4] to-[#0874d3]' : 'bg-gradient-to-br from-[#e5c158] to-[#b89728]'">
-                  <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" class="w-9 h-9">
-                    <path d="M5 27h10V14h8v13h7V8h8v19h5" [attr.stroke]="cardTheme() === 'navy' ? '#ffffff' : '#050811'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-                    <path d="M4 34c7-5 13 5 21 0s13 5 20 0" [attr.stroke]="cardTheme() === 'navy' ? '#06224a' : '#2a2208'" stroke-width="3" stroke-linecap="round" />
-                    <path d="M34 29c0 5-4 8-8 8s-7-3-7-7" [attr.stroke]="cardTheme() === 'navy' ? '#ffffff' : '#050811'" stroke-width="2.5" stroke-linecap="round" />
-                  </svg>
+                  class="biz-mark w-14 h-14 rounded-2xl overflow-hidden shrink-0 shadow-lg border p-0.5 bg-[#041126]"
+                  [class]="cardTheme() === 'navy' ? 'border-[#32c9ee]/60' : 'border-[#d4af37]/60'">
+                  <img
+                    src="/sohel-logo.jpg"
+                    alt="মেসার্স সোহেল এন্টারপ্রাইজ লোগো"
+                    class="w-full h-full object-cover rounded-xl" />
                 </div>
                 <div>
                   <p class="biz-org text-base sm:text-lg font-extrabold leading-snug text-white">{{ contact.org }}</p>

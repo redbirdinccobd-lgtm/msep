@@ -25,6 +25,17 @@ import {
   translateUnitBn,
 } from './plumbing-catalog';
 
+export interface A4DocumentRow {
+  label: string;
+  category?: string;
+  qty?: number | string;
+  unit?: string;
+  rate?: number | string;
+  total?: number | string;
+  checkStatus?: 'Selected' | 'Pending' | 'Installed' | string;
+  remarks?: string;
+}
+
 export interface A4DocumentPayload {
   refNo: string;
   docType: OfficialDocType;
@@ -34,6 +45,7 @@ export interface A4DocumentPayload {
   checksum: string;
   language?: 'bn' | 'en';
   isAgreement?: boolean;
+  isChecklist?: boolean;
   agreementTimeline?: string;
   agreementClauses?: string[];
   partyName?: string;
@@ -43,7 +55,7 @@ export interface A4DocumentPayload {
   validUntil?: string;
   paymentTerms?: string;
   notes?: string;
-  rows: { label: string; category?: string; qty?: number | string; unit?: string; rate?: number | string; total?: number | string }[];
+  rows: A4DocumentRow[];
   subtotal?: number;
   laborCharge?: number;
   transportCharge?: number;
@@ -58,6 +70,8 @@ export interface A4DocumentPayload {
   companyAddress?: string;
   companyPhone?: string;
   companyEmail?: string;
+  ownerName?: string;
+  ownerTitle?: string;
 }
 
 function numberToWordsBdt(num: number): string {
@@ -167,28 +181,37 @@ function numberToWordsBdt(num: number): string {
           <div class="relative z-10 space-y-4 pt-1">
             <!-- Letterhead -->
             <div class="flex items-start justify-between gap-4 border-b-2 border-[#0f172a] pb-4">
-              <div class="space-y-1">
+              <div class="space-y-1.5">
                 @if (isBn()) {
                   <div class="flex items-center gap-3">
-                    <div class="w-11 h-11 rounded-lg bg-[#0f172a] border border-[#b89728] flex items-center justify-center shrink-0">
-                      <span class="text-[#f4dc82] font-black text-xl">স</span>
+                    <div class="w-13 h-13 rounded-xl bg-[#041126] border border-[#b89728] p-1 overflow-hidden shrink-0 shadow-md flex items-center justify-center">
+                      <img src="/sohel-logo.jpg" alt="মেসার্স সোহেল এন্টারপ্রাইজ লোগো" class="w-full h-full object-contain rounded-lg" />
                     </div>
                     <div>
                       <p class="text-[19px] font-black text-[#0f172a] leading-tight">মেসার্স সোহেল এন্টারপ্রাইজ</p>
                       <p class="text-[10.5px] font-semibold text-[#7c6111]">সকল প্রকার প্লাম্বিং ও স্যানিটারি ঠিকাদার প্রতিষ্ঠান</p>
+                      <p class="text-[9.5px] text-slate-500 font-bold uppercase tracking-wider">SOHEL ENTERPRISE · PLUMBING CONTRACTOR</p>
                     </div>
                   </div>
-                  <p class="text-[10.5px] text-slate-600 leading-snug max-w-[320px] pt-1">
+                  <p class="text-[10.5px] text-slate-600 leading-snug max-w-[340px] pt-0.5">
                     ঠিকানা: {{ doc().companyAddress || 'ফরিদপুর সদর উপজেলা, ফরিদপুর, বাংলাদেশ' }}
                   </p>
                   <p class="text-[10.5px] text-slate-700 font-medium">
-                    মুঠোফোন: {{ bnDigits(doc().companyPhone || '+880 1721-645608') }} · প্রোপাইটার: মোঃ সোহেল রানা
+                    মুঠোফোন: {{ bnDigits(doc().companyPhone || '+880 1721-645608') }} · <strong>প্রোপাইটার: মোঃ সোহেল রানা</strong>
                   </p>
                 } @else {
-                  <app-brand-logo [size]="46" [darkText]="true" subtitle="Plumbing, Sanitary &amp; Pipeline Engineering" />
-                  <p class="text-[10.5px] text-slate-600 leading-snug max-w-[300px]">{{ doc().companyAddress || 'Faridpur Sadar Upazila, Faridpur, Bangladesh' }}</p>
+                  <div class="flex items-center gap-3">
+                    <div class="w-13 h-13 rounded-xl bg-[#041126] border border-[#d4af37]/50 p-1 overflow-hidden shrink-0 shadow-md flex items-center justify-center">
+                      <img src="/sohel-logo.jpg" alt="SOHEL ENTERPRISE Logo" class="w-full h-full object-contain rounded-lg" />
+                    </div>
+                    <div>
+                      <p class="text-[18px] font-black text-[#0f172a] leading-tight tracking-tight">SOHEL ENTERPRISE</p>
+                      <p class="text-[10px] font-bold text-[#9e7d19] tracking-wider uppercase">Plumbing, Sanitary &amp; Pipeline Contractor</p>
+                    </div>
+                  </div>
+                  <p class="text-[10.5px] text-slate-600 leading-snug max-w-[320px] pt-0.5">{{ doc().companyAddress || 'Faridpur Sadar Upazila, Faridpur, Bangladesh' }}</p>
                   <p class="text-[10.5px] text-slate-700 font-medium">
-                    Tel: <span class="font-mono">{{ doc().companyPhone || '+880 1721-645608' }}</span> · {{ doc().companyEmail || 'connect.info@gmail.com' }}
+                    Tel: <span class="font-mono">{{ doc().companyPhone || '+880 1721-645608' }}</span> · <strong>Proprietor: Md. Sohel Rana</strong>
                   </p>
                 }
               </div>
@@ -196,7 +219,7 @@ function numberToWordsBdt(num: number): string {
                 <p class="text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#9e7d19]">
                   {{ isBn() ? 'দাপ্তরিক প্রত্যয়িত নথি' : 'Official Authenticated Record' }}
                 </p>
-                <h1 class="text-[21px] font-black text-[#0f172a] leading-tight" [class.uppercase]="!isBn()">{{ docTypeLabel() }}</h1>
+                <h1 class="text-[20px] font-black text-[#0f172a] leading-tight" [class.uppercase]="!isBn()">{{ docTypeLabel() }}</h1>
                 <p class="text-[11px] font-bold text-[#0f172a] pt-0.5" [class.font-mono]="!isBn()">
                   {{ isBn() ? 'স্মারক নং: ' + displayRefNo() : 'REF: ' + doc().refNo }}
                 </p>
@@ -209,8 +232,79 @@ function numberToWordsBdt(num: number): string {
               </div>
             </div>
 
-            <!-- Agreement Formal Preamble (Only for Work Agreement) -->
-            @if (doc().isAgreement) {
+            <!-- Sanitary Finishing Checklist Special Header & Profile Banner -->
+            @if (doc().isChecklist) {
+              <div class="border border-[#b89728]/55 bg-gradient-to-br from-[#fdfbf3] via-white to-[#f4f8fc] rounded-lg p-3.5 space-y-3" style="break-inside: avoid;">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#b89728]/25 pb-2">
+                  <div class="flex items-center gap-2.5">
+                    <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#0f172a] text-[#f4dc82] text-xs font-black">✓</span>
+                    <div>
+                      <h2 class="text-[13.5px] font-extrabold text-[#0f172a] leading-tight">
+                        {{ isBn() ? 'স্যানিটারি ও প্লাম্বিং ফিনিশিং চেকলিস্ট এবং সাইট প্রাক্কলন' : 'Sanitary Finishing & Plumbing Inspection Checklist' }}
+                      </h2>
+                      <p class="text-[10px] text-slate-500">
+                        {{ isBn() ? 'সাইট ইন্সপেকশন, ফিটিংস যাচাই ও কাজের গুণগত মান প্রত্যয়ন' : 'Site inspection, fixture verification and quality assurance record' }}
+                      </p>
+                    </div>
+                  </div>
+                  <span class="px-2 py-0.5 text-[9.5px] font-bold rounded border border-emerald-500/50 bg-emerald-50 text-emerald-800">
+                    {{ isBn() ? 'সাইট ইন্সপেকশন ও বাজেট রিপোর্ট' : 'Site Inspection & Budget Report' }}
+                  </span>
+                </div>
+
+                <!-- Two-Column Profile & Site Details Grid -->
+                <div class="grid grid-cols-12 gap-3 text-[11px] leading-relaxed">
+                  <!-- Owner Profile Card -->
+                  <div class="col-span-6 bg-white border border-slate-200 rounded-md p-2.5 space-y-1">
+                    <p class="text-[9.5px] font-bold uppercase tracking-wider text-[#9e7d19]">
+                      {{ isBn() ? 'ঠিকাদার ও প্রত্যয়নকারী প্রোফাইল' : 'Contractor & Certifier Profile' }}
+                    </p>
+                    <p class="font-bold text-[#0f172a] text-[12.5px]">{{ doc().ownerName || 'মোঃ সোহেল রানা' }}</p>
+                    <p class="text-[10px] text-slate-600 font-medium">{{ doc().ownerTitle || 'প্রোপাইটার · Proprietor, মেসার্স সোহেল এন্টারপ্রাইজ' }}</p>
+                    <p class="text-slate-700">
+                      <strong>{{ isBn() ? 'মোবাইল:' : 'Phone:' }}</strong> <span [class.font-mono]="!isBn()">{{ bnDigits(doc().companyPhone || '+880 1721-645608') }}</span>
+                    </p>
+                    <p class="text-slate-600 text-[10px]">
+                      {{ doc().companyAddress || 'ফরিদপুর সদর উপজেলা, ফরিদপুর, বাংলাদেশ' }}
+                    </p>
+                  </div>
+
+                  <!-- Client / Site Information -->
+                  <div class="col-span-6 bg-white border border-slate-200 rounded-md p-2.5 space-y-1">
+                    <p class="text-[9.5px] font-bold uppercase tracking-wider text-slate-500">
+                      {{ isBn() ? 'সাইট ও ক্লায়েন্ট তথ্য' : 'Site & Client Information' }}
+                    </p>
+                    <p class="font-bold text-[#0f172a] text-[12.5px]">{{ doc().partyName || (isBn() ? 'সম্মানিত সাইট মালিক ও সুপারভাইজার' : 'Valued Client / Supervisor') }}</p>
+                    @if (doc().partyAddress) {
+                      <p class="text-slate-600"><strong>{{ isBn() ? 'সাইট অবস্থান:' : 'Site Location:' }}</strong> {{ doc().partyAddress }}</p>
+                    }
+                    @if (doc().partyPhone) {
+                      <p class="text-slate-700"><strong>{{ isBn() ? 'যোগাযোগ:' : 'Contact:' }}</strong> <span [class.font-mono]="!isBn()">{{ bnDigits(doc().partyPhone || '') }}</span></p>
+                    }
+                    @if (doc().projectName) {
+                      <p class="text-slate-700"><strong>{{ isBn() ? 'প্রকল্প:' : 'Project:' }}</strong> {{ doc().projectName }}</p>
+                    }
+                  </div>
+                </div>
+
+                <!-- KPI Strip -->
+                <div class="grid grid-cols-3 gap-2 text-center pt-0.5">
+                  <div class="bg-white border border-slate-200 rounded p-1.5">
+                    <span class="text-[9px] text-slate-500 block uppercase">{{ isBn() ? 'মোট মালামাল' : 'Total Items' }}</span>
+                    <span class="font-bold text-xs text-[#0f172a]">{{ isBn() ? bnDigits(doc().rows.length) : doc().rows.length }} {{ isBn() ? 'টি' : 'items' }}</span>
+                  </div>
+                  <div class="bg-white border border-slate-200 rounded p-1.5">
+                    <span class="text-[9px] text-slate-500 block uppercase">{{ isBn() ? 'নির্বাচিত / সম্পন্ন' : 'Selected' }}</span>
+                    <span class="font-bold text-xs text-emerald-700">{{ isBn() ? bnDigits(checklistSelectedCount()) : checklistSelectedCount() }} {{ isBn() ? 'টি' : 'items' }}</span>
+                  </div>
+                  <div class="bg-white border border-[#b89728]/40 rounded p-1.5">
+                    <span class="text-[9px] text-slate-500 block uppercase">{{ isBn() ? 'সর্বমোট প্রাক্কলন' : 'Estimated Cost' }}</span>
+                    <span class="font-bold text-xs text-[#7c6111]">৳{{ fmtMoney(doc().grandTotal || 0) }}</span>
+                  </div>
+                </div>
+              </div>
+            } @else if (doc().isAgreement) {
+              <!-- Agreement Formal Preamble (Only for Work Agreement) -->
               <div class="rounded-md border border-[#b89728]/50 bg-[#fdf9ec] p-3 text-[11px] leading-relaxed text-slate-800" style="break-inside: avoid;">
                 @if (isBn()) {
                   <p class="font-bold text-[#0f172a] mb-1">চুক্তির প্রারম্ভিক ঘোষণা</p>
@@ -265,7 +359,7 @@ function numberToWordsBdt(num: number): string {
               </div>
             }
 
-            <!-- Itemized Table -->
+            <!-- Itemized Table / Checklist Table -->
             <div class="space-y-1">
               @if (doc().isAgreement) {
                 <p class="text-[11px] font-bold text-[#0f172a]">
@@ -276,33 +370,86 @@ function numberToWordsBdt(num: number): string {
                     </span>
                   }
                 </p>
+              } @else if (doc().isChecklist) {
+                <div class="flex items-center justify-between text-[11px] font-bold text-[#0f172a] pb-0.5">
+                  <p>{{ isBn() ? 'মালামাল ও ফিটিংস চেকলিস্ট বিবরণী' : 'Materials & Fixtures Checklist Schedule' }}</p>
+                  <p class="text-[10px] text-slate-500 font-normal">
+                    {{ isBn() ? 'চেকমার্ক: ✓ নির্বাচিত/ইনস্টল্ড | ☐ পেন্ডিং' : 'Checkmark: ✓ Selected/Installed | ☐ Pending' }}
+                  </p>
+                </div>
               }
-              <table class="w-full border-collapse text-[10.8px] leading-snug">
-                <thead>
-                  <tr class="bg-[#0f172a] text-white text-left">
-                    <th class="py-2 px-2 w-10 font-semibold">{{ isBn() ? 'ক্রমিক' : '#' }}</th>
-                    <th class="py-2 px-2.5 font-semibold">{{ isBn() ? 'মালামাল ও কাজের বিবরণ' : 'Description' }}</th>
-                    <th class="py-2 px-2 font-semibold">{{ isBn() ? 'বিভাগ' : 'Category' }}</th>
-                    <th class="py-2 px-2 text-right font-semibold">{{ isBn() ? 'পরিমাণ' : 'Qty' }}</th>
-                    <th class="py-2 px-2 font-semibold">{{ isBn() ? 'একক' : 'Unit' }}</th>
-                    <th class="py-2 px-2 text-right font-semibold">{{ isBn() ? 'দর (৳)' : 'Rate (৳)' }}</th>
-                    <th class="py-2 px-2.5 text-right font-semibold">{{ isBn() ? 'মোট (৳)' : 'Amount (৳)' }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of doc().rows; track $index) {
-                    <tr class="border-b border-slate-200" [class]="$index % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'" style="break-inside: avoid;">
-                      <td class="py-1.5 px-2 text-slate-500" [class.font-mono]="!isBn()">{{ isBn() ? bnDigits($index + 1) : $index + 1 }}</td>
-                      <td class="py-1.5 px-2.5 font-medium text-slate-900">{{ displayRowLabel(row.label) }}</td>
-                      <td class="py-1.5 px-2 text-slate-600">{{ displayCategory(row.category || '') }}</td>
-                      <td class="py-1.5 px-2 text-right tabular-nums" [class.font-mono]="!isBn()">{{ displayCellNum(row.qty) }}</td>
-                      <td class="py-1.5 px-2 text-slate-600">{{ displayUnit(row.unit || '') }}</td>
-                      <td class="py-1.5 px-2 text-right tabular-nums" [class.font-mono]="!isBn()">{{ displayCellNum(row.rate) }}</td>
-                      <td class="py-1.5 px-2.5 text-right font-bold text-slate-900 tabular-nums" [class.font-mono]="!isBn()">{{ displayCellNum(row.total) }}</td>
+
+              @if (doc().isChecklist) {
+                <!-- High-Resolution Checklist Table -->
+                <table class="w-full border-collapse text-[10.2px] leading-snug">
+                  <thead>
+                    <tr class="bg-[#0f172a] text-white text-left">
+                      <th class="py-2 px-1.5 w-8 font-semibold text-center">{{ isBn() ? 'ক্রমিক' : '#' }}</th>
+                      <th class="py-2 px-2 font-semibold">{{ isBn() ? 'মালামাল ও ফিটিংস স্পেসিফিকেশন' : 'Item Description' }}</th>
+                      <th class="py-2 px-1.5 font-semibold">{{ isBn() ? 'বিভাগ' : 'Category' }}</th>
+                      <th class="py-2 px-1.5 text-center font-semibold">{{ isBn() ? 'অবস্থা' : 'Status' }}</th>
+                      <th class="py-2 px-1.5 text-right font-semibold">{{ isBn() ? 'পরিমাণ' : 'Qty' }}</th>
+                      <th class="py-2 px-1 text-center font-semibold">{{ isBn() ? 'একক' : 'Unit' }}</th>
+                      <th class="py-2 px-1.5 text-right font-semibold">{{ isBn() ? 'দর (৳)' : 'Rate (৳)' }}</th>
+                      <th class="py-2 px-2 text-right font-semibold">{{ isBn() ? 'মোট (৳)' : 'Amount (৳)' }}</th>
+                      <th class="py-2 px-2 font-semibold">{{ isBn() ? 'সাইট যাচাই / মন্তব্য' : 'Remarks' }}</th>
                     </tr>
-                  }
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    @for (row of doc().rows; track $index) {
+                      <tr class="border-b border-slate-200" [class]="$index % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'" style="break-inside: avoid;">
+                        <td class="py-1 px-1.5 text-center text-slate-500 font-medium" [class.font-mono]="!isBn()">{{ isBn() ? bnDigits($index + 1) : $index + 1 }}</td>
+                        <td class="py-1 px-2 font-semibold text-slate-900">{{ displayRowLabel(row.label) }}</td>
+                        <td class="py-1 px-1.5 text-slate-600">{{ displayCategory(row.category || '') }}</td>
+                        <td class="py-1 px-1.5 text-center">
+                          @if (row.checkStatus === 'Selected' || row.checkStatus === 'Installed') {
+                            <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[8.5px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                              ✓ {{ isBn() ? 'নির্বাচিত' : 'Selected' }}
+                            </span>
+                          } @else {
+                            <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[8.5px] font-medium bg-slate-100 text-slate-600 border border-slate-300">
+                              ☐ {{ isBn() ? 'পেন্ডিং' : 'Pending' }}
+                            </span>
+                          }
+                        </td>
+                        <td class="py-1 px-1.5 text-right tabular-nums font-medium" [class.font-mono]="!isBn()">{{ displayCellNum(row.qty) }}</td>
+                        <td class="py-1 px-1 text-center text-slate-600">{{ displayUnit(row.unit || '') }}</td>
+                        <td class="py-1 px-1.5 text-right tabular-nums" [class.font-mono]="!isBn()">{{ displayCellNum(row.rate) }}</td>
+                        <td class="py-1 px-2 text-right font-bold text-slate-900 tabular-nums" [class.font-mono]="!isBn()">{{ displayCellNum(row.total) }}</td>
+                        <td class="py-1 px-2 text-[9px] text-slate-600 italic">{{ row.remarks || (row.checkStatus === 'Selected' ? (isBn() ? 'ফিটিংস প্রস্তুত' : 'Ready') : (isBn() ? 'যাচাই বাকি' : 'Pending')) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              } @else {
+                <!-- Standard Table for Quotation & Agreement -->
+                <table class="w-full border-collapse text-[10.8px] leading-snug">
+                  <thead>
+                    <tr class="bg-[#0f172a] text-white text-left">
+                      <th class="py-2 px-2 w-10 font-semibold">{{ isBn() ? 'ক্রমিক' : '#' }}</th>
+                      <th class="py-2 px-2.5 font-semibold">{{ isBn() ? 'মালামাল ও কাজের বিবরণ' : 'Description' }}</th>
+                      <th class="py-2 px-2 font-semibold">{{ isBn() ? 'বিভাগ' : 'Category' }}</th>
+                      <th class="py-2 px-2 text-right font-semibold">{{ isBn() ? 'পরিমাণ' : 'Qty' }}</th>
+                      <th class="py-2 px-2 font-semibold">{{ isBn() ? 'একক' : 'Unit' }}</th>
+                      <th class="py-2 px-2 text-right font-semibold">{{ isBn() ? 'দর (৳)' : 'Rate (৳)' }}</th>
+                      <th class="py-2 px-2.5 text-right font-semibold">{{ isBn() ? 'মোট (৳)' : 'Amount (৳)' }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of doc().rows; track $index) {
+                      <tr class="border-b border-slate-200" [class]="$index % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'" style="break-inside: avoid;">
+                        <td class="py-1.5 px-2 text-slate-500" [class.font-mono]="!isBn()">{{ isBn() ? bnDigits($index + 1) : $index + 1 }}</td>
+                        <td class="py-1.5 px-2.5 font-medium text-slate-900">{{ displayRowLabel(row.label) }}</td>
+                        <td class="py-1.5 px-2 text-slate-600">{{ displayCategory(row.category || '') }}</td>
+                        <td class="py-1.5 px-2 text-right tabular-nums" [class.font-mono]="!isBn()">{{ displayCellNum(row.qty) }}</td>
+                        <td class="py-1.5 px-2 text-slate-600">{{ displayUnit(row.unit || '') }}</td>
+                        <td class="py-1.5 px-2 text-right tabular-nums" [class.font-mono]="!isBn()">{{ displayCellNum(row.rate) }}</td>
+                        <td class="py-1.5 px-2.5 text-right font-bold text-slate-900 tabular-nums" [class.font-mono]="!isBn()">{{ displayCellNum(row.total) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              }
             </div>
 
             <!-- Totals & Amount in Words -->
@@ -406,6 +553,9 @@ function numberToWordsBdt(num: number): string {
                 @if (doc().isAgreement) {
                   <p>{{ isBn() ? 'প্রথম পক্ষের স্বাক্ষর' : 'First Party Signature' }}</p>
                   <p class="text-[9.2px] text-slate-500 font-normal">{{ isBn() ? '(মালিক / গ্রাহক)' : '(Client / Owner)' }}</p>
+                } @else if (doc().isChecklist) {
+                  <p>{{ isBn() ? 'সাইট সুপারভাইজার / মেকানিক' : 'Site Supervisor / Plumber' }}</p>
+                  <p class="text-[9.2px] text-slate-500 font-normal">{{ isBn() ? '(কাজের গুণগত মান নিশ্চিতকারী)' : '(Quality Inspection & Testing)' }}</p>
                 } @else {
                   <p>{{ isBn() ? 'মেকানিকের স্বাক্ষর' : "Mechanic's Signature" }}</p>
                 }
@@ -414,6 +564,9 @@ function numberToWordsBdt(num: number): string {
                 @if (doc().isAgreement) {
                   <p>{{ isBn() ? 'সাক্ষীর স্বাক্ষর' : 'Witness Signature' }}</p>
                   <p class="text-[9.2px] text-slate-500 font-normal">{{ isBn() ? '(নাম ও মুঠোফোন)' : '(Name & Phone)' }}</p>
+                } @else if (doc().isChecklist) {
+                  <p>{{ isBn() ? 'প্রোপাইটার — মোঃ সোহেল রানা' : 'Proprietor — Md. Sohel Rana' }}</p>
+                  <p class="text-[9.2px] text-slate-500 font-normal">{{ isBn() ? '(মেসার্স সোহেল এন্টারপ্রাইজ)' : '(SOHEL ENTERPRISE Official)' }}</p>
                 } @else {
                   <p>{{ isBn() ? 'ব্যবস্থাপকের স্বাক্ষর' : "Manager's Signature" }}</p>
                 }
@@ -422,6 +575,9 @@ function numberToWordsBdt(num: number): string {
                 @if (doc().isAgreement) {
                   <p>{{ isBn() ? 'দ্বিতীয় পক্ষের স্বাক্ষর' : 'Second Party Signature' }}</p>
                   <p class="text-[9.2px] text-slate-500 font-normal">{{ isBn() ? '(মেসার্স সোহেল এন্টারপ্রাইজ)' : '(SOHEL ENTERPRISE)' }}</p>
+                } @else if (doc().isChecklist) {
+                  <p>{{ isBn() ? 'গ্রাহক / সাইট কর্তৃপক্ষের অনুমোদন' : 'Client / Site Acceptance' }}</p>
+                  <p class="text-[9.2px] text-slate-500 font-normal">{{ isBn() ? '(চূড়ান্ত মালামাল ও কাজ বুঝে পেলাম)' : '(Final Handover Sign-off)' }}</p>
                 } @else {
                   <p>{{ isBn() ? 'গ্রাহক / কর্তৃপক্ষের স্বাক্ষর' : 'Authorized Signature' }}</p>
                 }
@@ -469,12 +625,18 @@ export class DocumentEngineComponent {
   readonly smsTarget = signal<SmsComposerPayload | null>(null);
 
   protected readonly isBn = computed(() => this.lang() === 'bn');
-  protected readonly docTypeLabel = computed(() =>
-    this.isBn()
+  protected readonly docTypeLabel = computed(() => {
+    if (this.doc().isChecklist) {
+      return this.isBn() ? 'স্যানিটারি ফিনিশিং চেকলিস্ট' : 'Sanitary Finishing Checklist';
+    }
+    return this.isBn()
       ? translateDocTypeBn(this.doc().docType, this.doc().isAgreement)
       : this.doc().isAgreement
         ? 'Work Agreement'
-        : this.doc().docType,
+        : this.doc().docType;
+  });
+  protected readonly checklistSelectedCount = computed(() =>
+    this.doc().rows.filter((r) => r.checkStatus === 'Selected' || r.checkStatus === 'Installed').length,
   );
   protected readonly displayRefNo = computed(() =>
     this.isBn() ? formatRefNoBn(this.doc().refNo) : this.doc().refNo,
@@ -522,6 +684,11 @@ export class DocumentEngineComponent {
 
   displayTitle(): string {
     const t = this.doc().title;
+    if (this.doc().isChecklist) {
+      return this.isBn()
+        ? 'স্যানিটারি ও প্লাম্বিং ফিনিশিং কাজের চেকলিস্ট এবং প্রাক্কলন'
+        : 'Sanitary Finishing & Plumbing Materials Checklist';
+    }
     if (!this.isBn()) return t;
     if (!t || /^Quotation/i.test(t)) return this.doc().isAgreement ? 'প্লাম্বিং ও স্যানিটারি কাজের চুক্তিনামা' : 'প্লাম্বিং ও স্যানিটারি কাজের দরপত্র';
     return t;
@@ -564,6 +731,7 @@ export class DocumentEngineComponent {
       refNo: d.refNo,
       docType: d.docType,
       isAgreement: d.isAgreement,
+      isChecklist: d.isChecklist,
       language: this.lang(),
       customerName: d.partyName || '',
       customerPhone: d.partyPhone || '',

@@ -17,7 +17,7 @@ import { ErpDataService } from './erp-data.service';
       <header class="sticky top-0 z-40 border-b border-[#d4af37]/15 bg-[#050811]/90 backdrop-blur-md">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
           <a href="#top" class="flex items-center gap-3 whitespace-nowrap shrink-0">
-            <img src="/sohel-logo.jpg" alt="SOHEL ENTERPRISE" referrerPolicy="no-referrer" class="w-9 h-9 rounded-lg object-cover border border-[#d4af37]/30 shadow-md" />
+            <img src="/sohel-logo.jpg" alt="SOHEL ENTERPRISE" referrerPolicy="no-referrer" class="w-9 h-9 rounded-lg object-contain bg-[#041126] border border-[#d4af37]/40 shadow-md p-0.5" />
             <span class="text-base sm:text-lg font-extrabold tracking-tight text-slate-100">
               SOHEL <span class="text-[#f4dc82]">ENTERPRISE</span>
             </span>

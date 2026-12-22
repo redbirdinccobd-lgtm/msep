@@ -107,7 +107,7 @@ export class ErpAttendanceComponent {
 
   readonly selectedDate = signal(new Date().toISOString().slice(0, 10));
   protected defaultProjectId = '';
-  protected otHours: Record<string, number> = {};
+  protected otHours: Partial<Record<string, number>> = {};
 
   protected readonly dateRecords = computed(() => this.data.attendance().filter((a) => a.date === this.selectedDate()));
   protected readonly totalWageForDate = computed(() => this.dateRecords().reduce((sum, r) => sum + r.wageCalculated, 0));

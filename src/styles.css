@@ -2,16 +2,15 @@
 
 :root {
   color-scheme: dark;
-  --se-bg: #09111f;
-  --se-surface: #101b2e;
-  --se-surface-hover: #15243c;
-  --se-navy-tint: #182844;
-  --se-maroon: #8f344e;
-  --se-maroon-hover: #a73f5c;
-  --se-maroon-text: #e28fa6;
-  --se-border: rgba(148, 163, 184, 0.14);
-  --se-border-strong: rgba(201, 108, 134, 0.42);
-  --se-text: #e6ecf5;
+  --se-bg: #050811;
+  --se-surface: #0c1220;
+  --se-surface-hover: #131c30;
+  --se-bronze: #d4af37;
+  --se-bronze-hover: #e5c158;
+  --se-bronze-text: #f4dc82;
+  --se-border: rgba(212, 175, 55, 0.15);
+  --se-border-strong: rgba(212, 175, 55, 0.45);
+  --se-text: #f1f5f9;
 }
 
 @layer base {
@@ -21,8 +20,9 @@
     min-height: 100%;
     background-color: var(--se-bg);
     background-image:
-      radial-gradient(ellipse 75% 45% at 88% -5%, rgba(138, 48, 74, 0.2), transparent 62%),
-      radial-gradient(ellipse 65% 45% at 12% 8%, rgba(28, 52, 92, 0.35), transparent 58%);
+      radial-gradient(ellipse 80% 50% at 90% -10%, rgba(212, 175, 55, 0.12), transparent 60%),
+      radial-gradient(ellipse 70% 50% at 10% 15%, rgba(30, 58, 110, 0.28), transparent 65%),
+      radial-gradient(circle at 50% 80%, rgba(15, 23, 42, 0.9), transparent 100%);
     background-attachment: fixed;
     color: var(--se-text);
     font-family: 'Plus Jakarta Sans', 'Hind Siliguri', ui-sans-serif, system-ui, sans-serif;
@@ -31,8 +31,8 @@
   .font-mono, code, pre, .tabular-nums { font-variant-numeric: tabular-nums; }
   button:not(:disabled), a[href] { cursor: pointer; }
   ::-webkit-scrollbar { width: 7px; height: 7px; }
-  ::-webkit-scrollbar-track { background: #09111f; }
-  ::-webkit-scrollbar-thumb { background: #23334f; border-radius: 9999px; }
+  ::-webkit-scrollbar-track { background: #050811; }
+  ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 9999px; }
 }
 
 .se-card {
@@ -55,11 +55,11 @@
 
 .se-input {
   width: 100%;
-  background-color: #0b1426;
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  background-color: #080e1a;
+  border: 1px solid rgba(212, 175, 55, 0.2);
   border-radius: 0.75rem;
   padding: 0.625rem 0.875rem;
-  color: #f1f5f9;
+  color: #f8fafc;
   font-size: 0.875rem;
   outline: none;
   transition: border-color 150ms ease, box-shadow 150ms ease;
@@ -67,8 +67,8 @@
 
 .se-input::placeholder { color: #64748b; }
 .se-input:focus {
-  border-color: #c96c86;
-  box-shadow: 0 0 0 2px rgba(201, 108, 134, 0.2);
+  border-color: #d4af37;
+  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.22);
 }
 
 .se-btn-primary {
@@ -76,20 +76,20 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  background-color: var(--se-maroon);
-  color: #fdf4f6;
+  background: linear-gradient(135deg, #d4af37 0%, #b89728 100%);
+  color: #050811;
   font-weight: 700;
   font-size: 0.875rem;
   padding: 0.625rem 1.25rem;
   border-radius: 0.75rem;
-  border: 1px solid rgba(226, 143, 166, 0.35);
+  border: 1px solid rgba(255, 235, 150, 0.4);
   white-space: nowrap;
-  transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms ease;
+  transition: transform 150ms ease, background 150ms ease;
 }
 
 .se-btn-primary:hover:not(:disabled) {
-  background-color: var(--se-maroon-hover);
-  border-color: rgba(226, 143, 166, 0.55);
+  background: linear-gradient(135deg, #e5c158 0%, #c8a632 100%);
+  transform: translateY(-1px);
 }
 
 .se-btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -99,20 +99,20 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  background-color: var(--se-navy-tint);
-  color: #dbe4f2;
+  background-color: #10192d;
+  color: #e2e8f0;
   font-weight: 600;
   font-size: 0.875rem;
   padding: 0.625rem 1.25rem;
   border-radius: 0.75rem;
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  border: 1px solid rgba(212, 175, 55, 0.2);
   white-space: nowrap;
   transition: background-color 160ms ease, border-color 160ms ease;
 }
 
 .se-btn-secondary:hover:not(:disabled) {
-  background-color: #203457;
-  border-color: rgba(201, 108, 134, 0.35);
+  background-color: #182540;
+  border-color: rgba(212, 175, 55, 0.4);
 }
 
 .se-btn-danger {
@@ -132,7 +132,7 @@
 
 .se-btn-danger:hover:not(:disabled) { background-color: rgba(225, 29, 72, 0.28); }
 
-.se-accent-text { color: var(--se-maroon-text); }
+.se-accent-text { color: var(--se-bronze-text); }
 
 .a4-sheet {
   width: 210mm;

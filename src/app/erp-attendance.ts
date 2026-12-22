@@ -39,7 +39,7 @@ import { A4DocumentPayload } from './document-engine';
         </div>
         <div class="text-right">
           <p class="text-[10px] text-slate-500 uppercase">Total Payroll ({{ selectedDate() }})</p>
-          <p class="text-lg font-mono font-extrabold text-sky-300 tabular-nums">৳{{ totalWageForDate() | number:'1.0-0' }}</p>
+          <p class="text-lg font-mono font-extrabold text-[#f4dc82] tabular-nums">৳{{ totalWageForDate() | number:'1.0-0' }}</p>
         </div>
       </div>
 
@@ -49,7 +49,7 @@ import { A4DocumentPayload } from './document-engine';
         <div class="se-card overflow-x-auto">
           <table class="w-full text-left text-xs min-w-[680px]">
             <thead>
-              <tr class="border-b border-slate-400/15 text-[11px] uppercase text-slate-400 bg-[#080f1c]">
+              <tr class="border-b border-[#d4af37]/15 text-[11px] uppercase text-slate-400 bg-[#080e1a]">
                 <th class="py-3 px-4">Worker</th>
                 <th class="py-3 px-4">Daily Rate</th>
                 <th class="py-3 px-4">Status</th>
@@ -60,7 +60,7 @@ import { A4DocumentPayload } from './document-engine';
             </thead>
             <tbody>
               @for (w of data.workers(); track w.id) {
-                <tr class="border-b border-slate-400/10 hover:bg-[#132035]/50">
+                <tr class="border-b border-[#d4af37]/12 hover:bg-[#132035]/50">
                   <td class="py-3 px-4">
                     <p class="font-semibold text-slate-100">{{ w.name }}</p>
                     <p class="text-[11px] text-slate-400 font-mono">{{ w.employeeCode }} · {{ w.assignedProjectName || 'Unassigned' }}</p>

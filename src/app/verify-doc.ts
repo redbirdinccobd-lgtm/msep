@@ -16,7 +16,7 @@ import { ErpDataService, ErpPublicVerifyRecord } from './erp-data.service';
       <div class="w-full max-w-lg se-card p-6 sm:p-8 space-y-6">
         <div class="flex items-center justify-between border-b border-slate-400/15 pb-4">
           <app-brand-logo [size]="40" subtitle="Document Verification" />
-          <a routerLink="/" class="text-xs font-semibold text-[#e28fa6] hover:underline">Home</a>
+          <a routerLink="/" class="text-xs font-semibold text-[#f4dc82] hover:underline">Home</a>
         </div>
         <form (ngSubmit)="check()" class="flex gap-2">
           <label for="verify-ref" class="sr-only">Document Reference</label>
@@ -31,7 +31,7 @@ import { ErpDataService, ErpPublicVerifyRecord } from './erp-data.service';
               <div><p class="text-slate-400">Status</p><p class="font-bold text-slate-100">{{ rec.status }}</p></div>
               <div><p class="text-slate-400">Type</p><p class="text-slate-100">{{ rec.docType }}</p></div>
               <div><p class="text-slate-400">Issued</p><p class="font-mono text-slate-100">{{ rec.issuedAt }}</p></div>
-              <div class="col-span-2"><p class="text-slate-400">Checksum</p><p class="font-mono text-[#e28fa6] break-all">{{ rec.checksum }}</p></div>
+              <div class="col-span-2"><p class="text-slate-400">Checksum</p><p class="font-mono text-[#f4dc82] break-all">{{ rec.checksum }}</p></div>
             </div>
             <p class="text-[11px] text-slate-400 pt-2 border-t border-slate-400/15">Customer details and financial totals are never exposed publicly.</p>
           </div>

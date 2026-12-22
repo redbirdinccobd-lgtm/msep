@@ -12,7 +12,7 @@ interface SharedData { refNo?: string; title?: string; customerName?: string; gr
   standalone: true,
   imports: [CommonModule, RouterLink, BrandLogoComponent],
   template: `
-    <div class="min-h-screen bg-[#060b14] text-slate-200 p-4 flex flex-col items-center">
+    <div class="min-h-screen text-slate-200 p-4 flex flex-col items-center">
       <div class="no-print w-full max-w-[210mm] mb-4 flex items-center justify-between se-card px-4 py-3">
         <app-brand-logo [size]="34" subtitle="Shared Document View" />
         <div class="flex gap-2">

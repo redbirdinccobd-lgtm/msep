@@ -7,8 +7,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   template: `
     <div class="inline-flex items-center gap-3 select-none">
       <div
-        class="relative shrink-0 overflow-hidden rounded-xl border bg-[#0e192b] flex items-center justify-center"
-        [class]="darkText() ? 'border-slate-300' : 'border-rose-300/20'"
+        class="relative shrink-0 overflow-hidden rounded-xl border bg-[#0c1220] flex items-center justify-center"
+        [class]="darkText() ? 'border-slate-300' : 'border-[#d4af37]/35'"
         [style.width.px]="size()"
         [style.height.px]="size()">
         <img
@@ -24,7 +24,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
             class="font-extrabold tracking-tight whitespace-nowrap"
             [class]="darkText() ? 'text-slate-900' : 'text-slate-100'"
             [style.font-size.px]="Math.max(13, Math.round(size() * 0.38))">
-            SOHEL <span [class]="darkText() ? 'text-[#8f344e]' : 'text-[#e28fa6]'">ENTERPRISE</span>
+            SOHEL <span [class]="darkText() ? 'text-[#9e7d19]' : 'text-[#f4dc82]'">ENTERPRISE</span>
           </span>
           @if (subtitle()) {
             <span

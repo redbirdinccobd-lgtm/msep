@@ -38,17 +38,17 @@ import { BrandLogoComponent } from './brand-logo';
           @for (w of filtered(); track w.id) {
             <div class="se-card-hover p-4 space-y-3">
               <div class="flex items-center gap-3">
-                <div class="w-12 h-12 rounded-xl overflow-hidden bg-[#080f1c] border border-slate-400/20 flex items-center justify-center shrink-0">
+                <div class="w-12 h-12 rounded-xl overflow-hidden bg-[#080e1a] border border-[#d4af37]/20 flex items-center justify-center shrink-0">
                   @if (w.photoUrl) { <img [src]="w.photoUrl" [alt]="w.name" class="w-full h-full object-cover" /> }
                   @else { <mat-icon class="text-slate-500">person</mat-icon> }
                 </div>
                 <div class="min-w-0 flex-1">
-                  <p class="text-[10px] font-mono text-sky-400">{{ w.employeeCode }}</p>
+                  <p class="text-[10px] font-mono text-[#f4dc82]">{{ w.employeeCode }}</p>
                   <h3 class="text-sm font-bold text-slate-100 truncate">{{ w.name }}</h3>
                   <p class="text-xs text-slate-400 truncate">{{ w.roleTitle }} · {{ w.status }}</p>
                 </div>
               </div>
-              <div class="grid grid-cols-3 gap-2 rounded-xl bg-[#080f1c] border border-slate-400/10 p-2.5 text-xs">
+              <div class="grid grid-cols-3 gap-2 rounded-xl bg-[#080e1a] border border-[#d4af37]/12 p-2.5 text-xs">
                 <div><p class="text-[10px] text-slate-500">Daily Wage</p><p class="font-mono tabular-nums text-slate-200">৳{{ w.dailyWage | number:'1.0-0' }}</p></div>
                 <div><p class="text-[10px] text-slate-500">Advance</p><p class="font-mono tabular-nums text-amber-300">৳{{ w.advanceBalance | number:'1.0-0' }}</p></div>
                 <div><p class="text-[10px] text-slate-500">Pending</p><p class="font-mono tabular-nums text-emerald-300">৳{{ w.pendingSalary | number:'1.0-0' }}</p></div>
@@ -70,7 +70,7 @@ import { BrandLogoComponent } from './brand-logo';
       @if (showForm()) {
         <div class="fixed inset-0 z-[400] bg-slate-950/85 p-4 flex items-center justify-center overflow-y-auto">
           <div class="se-card w-full max-w-xl p-5 space-y-4 my-4">
-            <div class="flex justify-between items-center border-b border-slate-400/10 pb-3">
+            <div class="flex justify-between items-center border-b border-[#d4af37]/12 pb-3">
               <h3 class="text-base font-bold text-slate-100">{{ editingId ? 'Edit Worker' : 'Register Worker' }}</h3>
               <button type="button" (click)="showForm.set(false)" class="text-slate-400"><mat-icon>close</mat-icon></button>
             </div>
@@ -108,7 +108,7 @@ import { BrandLogoComponent } from './brand-logo';
       @if (idCardWorker(); as w) {
         <div class="fixed inset-0 z-[450] bg-slate-950/90 p-4 flex items-center justify-center">
           <div class="space-y-4 w-full max-w-sm">
-            <div class="rounded-2xl border border-sky-400/35 bg-[#080f1c] p-5 text-center space-y-4 shadow-2xl">
+            <div class="rounded-2xl border border-[#d4af37]/35 bg-[#080e1a] p-5 text-center space-y-4 shadow-2xl">
               <div class="flex justify-center"><app-brand-logo [size]="36" subtitle="Official Employee ID" /></div>
               <div class="w-24 h-24 mx-auto rounded-2xl overflow-hidden border-2 border-sky-400/50 bg-slate-900 flex items-center justify-center">
                 @if (w.photoUrl) { <img [src]="w.photoUrl" [alt]="w.name" class="w-full h-full object-cover" /> }
@@ -116,7 +116,7 @@ import { BrandLogoComponent } from './brand-logo';
               </div>
               <div>
                 <h3 class="text-lg font-extrabold text-slate-100">{{ w.name }}</h3>
-                <p class="text-xs text-sky-400 font-semibold">{{ w.roleTitle }}</p>
+                <p class="text-xs text-[#f4dc82] font-semibold">{{ w.roleTitle }}</p>
                 <p class="text-[11px] font-mono text-slate-400 mt-1">ID: {{ w.employeeCode }} · {{ w.phone }}</p>
               </div>
               <div class="bg-white rounded-xl p-2 flex justify-center">

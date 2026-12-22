@@ -5,12 +5,13 @@ import { MatIconModule } from '@angular/material/icon';
 import { ErpCompanySettings, ErpDataService, ErpServiceRequest } from './erp-data.service';
 import { ErpRole, FirebaseService, UserStatus } from './firebase.service';
 import { NotificationService } from './notification.service';
+import { VoiceControlPanelComponent } from './voice-control-panel';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-erp-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule],
+  imports: [CommonModule, FormsModule, MatIconModule, VoiceControlPanelComponent],
   template: `
     <div class="space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -20,7 +21,7 @@ import { NotificationService } from './notification.service';
         </div>
         @if (fb.isAdmin()) {
           <button type="button" (click)="downloadBackup()" class="se-btn-secondary text-xs py-2 px-3.5">
-            <mat-icon class="!text-base text-sky-400">download</mat-icon>
+            <mat-icon class="!text-base text-[#f4dc82]">download</mat-icon>
             <span>JSON Backup</span>
           </button>
         }
@@ -42,14 +43,16 @@ import { NotificationService } from './notification.service';
         }
       </div>
 
+      <app-voice-control-panel />
+
       @if (data.serviceRequests().length > 0) {
         <div class="se-card p-5 space-y-3">
           <h3 class="text-sm font-bold text-slate-100">Public Website Service Requests</h3>
           <div class="space-y-2">
             @for (sr of data.serviceRequests(); track sr.id) {
-              <div class="rounded-xl bg-[#080f1c] border border-slate-400/10 p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div class="rounded-xl bg-[#080e1a] border border-[#d4af37]/12 p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div class="min-w-0">
-                  <p class="font-bold text-slate-100">{{ sr.customerName }} <span class="font-mono text-sky-400 ml-1">{{ sr.trackingNumber }}</span></p>
+                  <p class="font-bold text-slate-100">{{ sr.customerName }} <span class="font-mono text-[#f4dc82] ml-1">{{ sr.trackingNumber }}</span></p>
                   <p class="text-slate-400">{{ sr.mobileNumber }} · {{ sr.serviceCategory }} · {{ sr.urgency }}</p>
                   <p class="text-slate-300 mt-0.5">{{ sr.description }}</p>
                 </div>
@@ -68,13 +71,13 @@ import { NotificationService } from './notification.service';
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs min-w-[600px]">
               <thead>
-                <tr class="border-b border-slate-400/15 text-[11px] uppercase text-slate-400">
+                <tr class="border-b border-[#d4af37]/15 text-[11px] uppercase text-slate-400">
                   <th class="py-2 px-3">User</th><th class="py-2 px-3">Role</th><th class="py-2 px-3">Status</th>
                 </tr>
               </thead>
               <tbody>
                 @for (u of data.managedUsers(); track u.uid) {
-                  <tr class="border-b border-slate-400/10">
+                  <tr class="border-b border-[#d4af37]/12">
                     <td class="py-2.5 px-3"><p class="font-semibold text-slate-100">{{ u.displayName }}</p><p class="text-[11px] text-slate-400">{{ u.email }}</p></td>
                     <td class="py-2.5 px-3">
                       <select [ngModel]="u.role" (ngModelChange)="changeUser(u.uid, $event, u.status)" class="se-input w-auto text-xs py-1" [attr.aria-label]="'Role for ' + u.email">
@@ -100,8 +103,8 @@ import { NotificationService } from './notification.service';
           <h3 class="text-sm font-bold text-slate-100">Immutable Audit Logs</h3>
           <div class="max-h-72 overflow-y-auto space-y-1.5">
             @for (log of data.auditLogs(); track log.id) {
-              <div class="rounded-lg bg-[#080f1c] border border-slate-400/10 px-3 py-2 text-[11px] flex flex-wrap justify-between gap-2">
-                <div><span class="font-bold text-sky-400 uppercase mr-2">{{ log.action }}</span><span class="text-slate-200">{{ log.module }}: {{ log.summary }}</span></div>
+              <div class="rounded-lg bg-[#080e1a] border border-[#d4af37]/12 px-3 py-2 text-[11px] flex flex-wrap justify-between gap-2">
+                <div><span class="font-bold text-[#f4dc82] uppercase mr-2">{{ log.action }}</span><span class="text-slate-200">{{ log.module }}: {{ log.summary }}</span></div>
                 <span class="font-mono text-slate-500">{{ log.actorEmail }} · {{ log.createdAtLabel }}</span>
               </div>
             } @empty {

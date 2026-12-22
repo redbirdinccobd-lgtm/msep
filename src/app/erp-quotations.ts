@@ -35,13 +35,13 @@ import { A4DocumentPayload } from './document-engine';
             <div class="se-card-hover p-4 space-y-3">
               <div class="flex items-start justify-between gap-2">
                 <div>
-                  <p class="text-[10px] font-mono text-sky-400">{{ q.refNo }} · Rev {{ q.revision }}</p>
+                  <p class="text-[10px] font-mono text-[#f4dc82]">{{ q.refNo }} · Rev {{ q.revision }}</p>
                   <h3 class="text-base font-bold text-slate-100">{{ q.title }}</h3>
                   <p class="text-xs text-slate-400">{{ q.customerName }} · {{ q.customerPhone || '—' }}</p>
                 </div>
-                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded border border-sky-400/30 bg-sky-400/10 text-sky-300">{{ q.status }}</span>
+                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded border border-sky-400/30 bg-[#d4af37]/10 text-[#f4dc82]">{{ q.status }}</span>
               </div>
-              <div class="grid grid-cols-3 gap-2 rounded-xl bg-[#080f1c] border border-slate-400/10 p-2.5 text-xs">
+              <div class="grid grid-cols-3 gap-2 rounded-xl bg-[#080e1a] border border-[#d4af37]/12 p-2.5 text-xs">
                 <div><p class="text-[10px] text-slate-500">Grand Total</p><p class="font-mono font-bold text-slate-100 tabular-nums">৳{{ q.grandTotal | number:'1.0-0' }}</p></div>
                 <div><p class="text-[10px] text-slate-500">Advance</p><p class="font-mono text-emerald-300 tabular-nums">৳{{ q.advanceAmount | number:'1.0-0' }}</p></div>
                 <div><p class="text-[10px] text-slate-500">VAT</p><p class="font-mono text-slate-300">{{ q.vatPercent }}%</p></div>
@@ -64,7 +64,7 @@ import { A4DocumentPayload } from './document-engine';
       @if (showForm()) {
         <div class="fixed inset-0 z-[400] bg-slate-950/85 p-3 sm:p-6 overflow-y-auto flex items-start justify-center">
           <div class="se-card w-full max-w-3xl p-5 sm:p-6 space-y-4 my-4">
-            <div class="flex justify-between items-center border-b border-slate-400/10 pb-3">
+            <div class="flex justify-between items-center border-b border-[#d4af37]/12 pb-3">
               <h3 class="text-base font-bold text-slate-100">{{ editingId ? 'Edit / Revise Quotation' : 'New Quotation' }}</h3>
               <button type="button" (click)="showForm.set(false)" class="text-slate-400"><mat-icon>close</mat-icon></button>
             </div>
@@ -80,12 +80,12 @@ import { A4DocumentPayload } from './document-engine';
 
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <p class="text-xs font-bold uppercase text-sky-300">Line Items</p>
+                <p class="text-xs font-bold uppercase text-[#f4dc82]">Line Items</p>
                 <button type="button" (click)="addLine()" class="se-btn-secondary text-xs py-1 px-2.5">+ Add Row</button>
               </div>
               <div class="space-y-2">
                 @for (item of form.items; track $index) {
-                  <div class="grid grid-cols-12 gap-2 items-center bg-[#080f1c] p-2 rounded-xl border border-slate-400/10">
+                  <div class="grid grid-cols-12 gap-2 items-center bg-[#080e1a] p-2 rounded-xl border border-[#d4af37]/12">
                     <input type="text" [(ngModel)]="item.description" placeholder="Material / Work" class="se-input col-span-5 text-xs py-1.5" [attr.aria-label]="'Description row ' + ($index + 1)" />
                     <input type="number" [(ngModel)]="item.quantity" placeholder="Qty" class="se-input col-span-2 text-xs py-1.5 font-mono" [attr.aria-label]="'Quantity row ' + ($index + 1)" />
                     <input type="text" [(ngModel)]="item.unit" placeholder="Unit" class="se-input col-span-2 text-xs py-1.5" [attr.aria-label]="'Unit row ' + ($index + 1)" />
@@ -105,10 +105,10 @@ import { A4DocumentPayload } from './document-engine';
               <div><label for="quo-adv" class="text-slate-300 font-semibold block mb-1">Advance</label><input id="quo-adv" type="number" [(ngModel)]="form.advanceAmount" class="se-input font-mono" /></div>
             </div>
 
-            <div class="rounded-xl bg-[#080f1c] border border-sky-400/25 p-3.5 flex flex-wrap justify-between gap-4 text-xs">
+            <div class="rounded-xl bg-[#080e1a] border border-[#d4af37]/25 p-3.5 flex flex-wrap justify-between gap-4 text-xs">
               <div><span class="text-slate-400">Subtotal:</span> <span class="font-mono font-bold text-slate-100 ml-1">৳{{ liveTotals().materialsSubtotal | number:'1.0-0' }}</span></div>
               <div><span class="text-slate-400">VAT:</span> <span class="font-mono font-bold text-slate-100 ml-1">৳{{ liveTotals().vatAmount | number:'1.0-0' }}</span></div>
-              <div><span class="text-slate-400">Grand Total:</span> <span class="font-mono font-extrabold text-sky-300 ml-1">৳{{ liveTotals().grandTotal | number:'1.0-0' }}</span></div>
+              <div><span class="text-slate-400">Grand Total:</span> <span class="font-mono font-extrabold text-[#f4dc82] ml-1">৳{{ liveTotals().grandTotal | number:'1.0-0' }}</span></div>
               <div><span class="text-slate-400">Balance Due:</span> <span class="font-mono font-bold text-amber-300 ml-1">৳{{ liveTotals().balanceDue | number:'1.0-0' }}</span></div>
             </div>
 

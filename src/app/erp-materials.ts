@@ -50,14 +50,14 @@ import { A4DocumentPayload } from './document-engine';
           <div class="se-card overflow-x-auto">
             <table class="w-full text-left text-xs min-w-[700px]">
               <thead>
-                <tr class="border-b border-slate-400/15 bg-[#080f1c] text-[11px] uppercase text-slate-400">
+                <tr class="border-b border-[#d4af37]/15 bg-[#080e1a] text-[11px] uppercase text-slate-400">
                   <th class="py-3 px-4">Item</th><th class="py-3 px-4">Category / Size</th><th class="py-3 px-4 text-right">Stock</th>
                   <th class="py-3 px-4 text-right">Rate</th><th class="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 @for (m of filteredMaterials(); track m.id) {
-                  <tr class="border-b border-slate-400/10 hover:bg-[#132035]/50">
+                  <tr class="border-b border-[#d4af37]/12 hover:bg-[#132035]/50">
                     <td class="py-3 px-4"><p class="font-semibold text-slate-100">{{ m.name }}</p><p class="text-[10px] font-mono text-slate-500">{{ m.sku }}</p></td>
                     <td class="py-3 px-4 text-slate-300">{{ m.category }} {{ m.sizeSpec ? '· ' + m.sizeSpec : '' }}</td>
                     <td class="py-3 px-4 text-right font-mono font-bold tabular-nums" [class]="m.stockQty <= 0 ? 'text-rose-300' : m.stockQty <= m.minThreshold ? 'text-amber-300' : 'text-emerald-300'">
@@ -101,16 +101,16 @@ import { A4DocumentPayload } from './document-engine';
         <div class="se-card overflow-x-auto">
           <table class="w-full text-left text-xs min-w-[640px]">
             <thead>
-              <tr class="border-b border-slate-400/15 bg-[#080f1c] text-[11px] uppercase text-slate-400">
+              <tr class="border-b border-[#d4af37]/15 bg-[#080e1a] text-[11px] uppercase text-slate-400">
                 <th class="py-3 px-4">Date</th><th class="py-3 px-4">Material</th><th class="py-3 px-4">Type</th><th class="py-3 px-4 text-right">Qty</th><th class="py-3 px-4">Site / Note</th>
               </tr>
             </thead>
             <tbody>
               @for (tx of data.inventoryTransactions(); track tx.id) {
-                <tr class="border-b border-slate-400/10">
+                <tr class="border-b border-[#d4af37]/12">
                   <td class="py-2.5 px-4 font-mono text-slate-400">{{ tx.createdAtLabel || '—' }}</td>
                   <td class="py-2.5 px-4 font-semibold text-slate-100">{{ tx.materialName }}</td>
-                  <td class="py-2.5 px-4 uppercase text-[10px] font-bold text-sky-300">{{ tx.txType.replaceAll('_', ' ') }}</td>
+                  <td class="py-2.5 px-4 uppercase text-[10px] font-bold text-[#f4dc82]">{{ tx.txType.replaceAll('_', ' ') }}</td>
                   <td class="py-2.5 px-4 text-right font-mono font-bold" [class]="tx.quantityDelta >= 0 ? 'text-emerald-300' : 'text-rose-300'">{{ tx.quantityDelta >= 0 ? '+' : '' }}{{ tx.quantityDelta }}</td>
                   <td class="py-2.5 px-4 text-slate-400">{{ tx.projectName || tx.note || '—' }}</td>
                 </tr>
@@ -125,7 +125,7 @@ import { A4DocumentPayload } from './document-engine';
       @if (showMatForm()) {
         <div class="fixed inset-0 z-[400] bg-slate-950/85 p-4 flex items-center justify-center overflow-y-auto">
           <div class="se-card w-full max-w-xl p-5 space-y-4">
-            <div class="flex justify-between items-center border-b border-slate-400/10 pb-3">
+            <div class="flex justify-between items-center border-b border-[#d4af37]/12 pb-3">
               <h3 class="text-base font-bold text-slate-100">{{ editingId ? 'Edit Material' : 'Add Material' }}</h3>
               <button type="button" (click)="showMatForm.set(false)" class="text-slate-400"><mat-icon>close</mat-icon></button>
             </div>
@@ -150,7 +150,7 @@ import { A4DocumentPayload } from './document-engine';
       @if (txTarget(); as m) {
         <div class="fixed inset-0 z-[400] bg-slate-950/85 p-4 flex items-center justify-center">
           <div class="se-card w-full max-w-md p-5 space-y-4">
-            <div class="flex justify-between items-center border-b border-slate-400/10 pb-2">
+            <div class="flex justify-between items-center border-b border-[#d4af37]/12 pb-2">
               <div><h3 class="text-sm font-bold text-slate-100">Stock Movement</h3><p class="text-[11px] text-slate-400">{{ m.name }} ({{ m.stockQty }} {{ m.unit }})</p></div>
               <button type="button" (click)="txTarget.set(null)" class="text-slate-400"><mat-icon>close</mat-icon></button>
             </div>

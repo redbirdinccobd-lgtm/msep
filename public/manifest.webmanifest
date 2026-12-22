@@ -1,8 +1,8 @@
 {
-  "name": "Mesas Sohel Enterprise",
-  "short_name": "Sohel App",
-  "theme_color": "#059669",
-  "background_color": "#f8fafc",
+  "name": "SOHEL ENTERPRISE ERP",
+  "short_name": "SOHEL ERP",
+  "theme_color": "#050811",
+  "background_color": "#050811",
   "display": "standalone",
   "scope": "/",
   "start_url": "/",

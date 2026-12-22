@@ -12,22 +12,23 @@ import { ErpDataService } from './erp-data.service';
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, MatIconModule, BrandLogoComponent],
   template: `
-    <div class="min-h-screen text-[#e6ecf5] flex flex-col">
-      <!-- Top Bar: Strictly 3 clean zones, zero Admin/Dashboard exposure -->
-      <header class="sticky top-0 z-40 border-b border-slate-400/12 bg-[#09111f]/90 backdrop-blur-md">
+    <div class="min-h-screen text-[#f1f5f9] flex flex-col">
+      <!-- Top Bar: Strictly 3 clean zones, luxury bronze & graphite styling -->
+      <header class="sticky top-0 z-40 border-b border-[#d4af37]/15 bg-[#050811]/90 backdrop-blur-md">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
           <a href="#top" class="flex items-center gap-3 whitespace-nowrap shrink-0">
-            <img src="/sohel-logo.jpg" alt="SOHEL ENTERPRISE" referrerPolicy="no-referrer" class="w-9 h-9 rounded-lg object-cover border border-rose-300/20" />
+            <img src="/sohel-logo.jpg" alt="SOHEL ENTERPRISE" referrerPolicy="no-referrer" class="w-9 h-9 rounded-lg object-cover border border-[#d4af37]/30 shadow-md" />
             <span class="text-base sm:text-lg font-extrabold tracking-tight text-slate-100">
-              SOHEL <span class="text-[#e28fa6]">ENTERPRISE</span>
+              SOHEL <span class="text-[#f4dc82]">ENTERPRISE</span>
             </span>
           </a>
 
           <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300" aria-label="Primary navigation">
-            <a href="#services" class="hover:text-[#e28fa6] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0">Services</a>
-            <a href="#process" class="hover:text-[#e28fa6] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0">Process</a>
-            <a href="#clients" class="hover:text-[#e28fa6] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0">Testimonials</a>
-            <a routerLink="/verify" class="hover:text-[#e28fa6] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0">Verify Doc</a>
+            <a href="#technology" class="hover:text-[#f4dc82] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0">Technology</a>
+            <a href="#services" class="hover:text-[#f4dc82] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0">Services</a>
+            <a href="#process" class="hover:text-[#f4dc82] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0">Process</a>
+            <a href="#testimonials" class="hover:text-[#f4dc82] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0">Reviews</a>
+            <a routerLink="/verify" class="hover:text-[#f4dc82] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0">Verify Doc</a>
           </nav>
 
           <div class="flex items-center shrink-0">
@@ -39,201 +40,201 @@ import { ErpDataService } from './erp-data.service';
       </header>
 
       <main id="top" class="flex-1">
-        <!-- Hero Section -->
-        <section class="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-10 sm:pt-16 sm:pb-14">
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
-            <div class="lg:col-span-6 flex flex-col justify-center space-y-6">
-              <p class="text-xs font-semibold tracking-wide text-[#e28fa6]">
-                মেসার্স সোহেল এন্টারপ্রাইজ <span aria-hidden="true" class="mx-1.5 text-slate-500">·</span> Licensed Plumbing Contractors, Dhaka
-              </p>
+        <!-- Hero Section with Cinematic Plumbing Technology Video / Poster Cover -->
+        <section class="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-12 sm:pt-16 sm:pb-16">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <div class="lg:col-span-6 space-y-6">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#d4af37]/10 border border-[#d4af37]/30 text-xs font-semibold text-[#f4dc82]">
+                <mat-icon class="!text-sm text-[#d4af37]">verified</mat-icon>
+                <span>Advanced Plumbing Technology &amp; Sanitary Contractors</span>
+              </div>
               <h1 class="text-3xl sm:text-5xl font-extrabold text-slate-100 leading-[1.12] tracking-tight" style="font-size: clamp(2.1rem, 3.8vw, 3.35rem); text-wrap: balance;">
-                Precision Plumbing &amp; Sanitary Engineering for Modern Buildings.
+                Precision Plumbing Engineering &amp; Automated Testing.
               </h1>
               <p class="text-sm sm:text-base text-slate-300/90 max-w-xl leading-relaxed">
-                From concealed PPR and CPVC water supply risers to commercial booster stations, drainage engineering, and luxury sanitary fitting—delivered with hydrostatic pressure certification and itemized A4 estimates.
+                Experience high-performance water supply networks, hydrostatic pressure testing laboratories, and luxury architectural sanitary installations engineered for Dhaka's premier residential and commercial towers.
               </p>
               <div class="flex flex-wrap items-center gap-4 pt-1">
-                <a href="#contact" class="se-btn-primary py-3 px-6">
+                <a href="#contact" class="se-btn-primary py-3.5 px-6">
                   Book Site Inspection
                 </a>
-                <a routerLink="/verify" class="se-btn-secondary py-3 px-5">
-                  Verify Official Document
+                <a href="#technology" class="se-btn-secondary py-3.5 px-5">
+                  Watch Tech Showcase
                 </a>
               </div>
             </div>
 
-            <div class="lg:col-span-6 flex">
-              <div class="relative w-full min-h-[280px] lg:min-h-[390px] rounded-2xl overflow-hidden border border-rose-300/20 bg-gradient-to-br from-[#12213a] via-[#101b2e] to-[#2e1622] shadow-2xl flex items-center justify-center">
-                @if (!heroImgFailed()) {
+            <div class="lg:col-span-6">
+              <div id="technology" class="relative rounded-2xl overflow-hidden border border-[#d4af37]/30 bg-[#0c1220] shadow-2xl group">
+                <div class="absolute top-3 left-3 z-20 px-2.5 py-1 rounded bg-black/65 backdrop-blur border border-[#d4af37]/30 text-[10px] font-mono text-[#f4dc82] flex items-center gap-1.5">
+                  <mat-icon class="!text-xs text-[#d4af37]">science</mat-icon>
+                  <span>TECH LAB // HYDROSTATIC PRESSURE TESTING</span>
+                </div>
+                <div class="relative aspect-video w-full overflow-hidden flex items-center justify-center bg-black">
                   <img
-                    src="/images/hero-plumbing.jpg"
-                    alt="Precision brushed steel and copper plumbing manifold installation"
+                    src="/images/hero-tech-video-poster.jpg"
+                    alt="Plumbing testing technology laboratory"
                     referrerPolicy="no-referrer"
-                    (error)="heroImgFailed.set(true)"
-                    class="w-full h-full object-cover" />
-                } @else {
-                  <div class="p-8 text-center space-y-3">
-                    <mat-icon class="!text-5xl text-[#e28fa6]">plumbing</mat-icon>
-                    <p class="text-sm font-semibold text-slate-200">SOHEL ENTERPRISE Engineering</p>
+                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+                  <div class="absolute inset-0 bg-gradient-to-t from-[#050811]/90 via-transparent to-transparent"></div>
+                  <div class="absolute inset-0 flex items-center justify-center">
+                    <button type="button" (click)="toggleVideoModal()" class="w-16 h-16 rounded-full bg-[#d4af37]/90 hover:bg-[#d4af37] text-slate-950 flex items-center justify-center shadow-2xl transition-transform hover:scale-110" aria-label="Play technology overview video">
+                      <mat-icon class="!text-3xl ml-1">play_arrow</mat-icon>
+                    </button>
                   </div>
-                }
-                <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#09111f]/85 via-[#09111f]/20 to-transparent"></div>
-                <div class="absolute bottom-4 left-4 right-4 flex flex-wrap items-end justify-between gap-2 text-xs">
-                  <div>
-                    <p class="font-semibold text-slate-100">Commercial &amp; Residential Sanitary Works</p>
-                    <p class="text-slate-300/80">Dhaka Metropolitan &amp; Nationwide Contracting</p>
-                  </div>
-                  <span class="font-mono text-[11px] text-[#f0b4c4] tabular-nums">BNBC &amp; ISO Pressure Standards</span>
+                </div>
+                <div class="p-4 bg-[#0c1628] border-t border-[#d4af37]/20 flex items-center justify-between text-xs text-slate-300">
+                  <span>Automated Telemetry &amp; Hydrostatic Diagnostics</span>
+                  <span class="font-mono text-[#f4dc82]">ISO 9001 Standard</span>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- 4-Column Standards Strip -->
-          <div class="mt-10 grid grid-cols-2 lg:grid-cols-4 border border-slate-400/14 rounded-2xl bg-[#101b2e]/90 divide-y lg:divide-y-0 lg:divide-x divide-slate-400/12">
+          <!-- 4-Column Luxury Stats Strip -->
+          <div class="mt-12 grid grid-cols-2 lg:grid-cols-4 border border-[#d4af37]/20 rounded-2xl bg-[#0c1220]/95 divide-y lg:divide-y-0 lg:divide-x divide-[#d4af37]/15 shadow-xl">
             <div class="p-4 sm:p-5 space-y-1">
-              <p class="text-xl sm:text-2xl font-extrabold text-[#e28fa6] font-mono tabular-nums">10+</p>
-              <p class="text-xs font-semibold text-slate-100">Engineering Disciplines</p>
-              <p class="text-[11px] text-slate-400">Supply, drainage, pumps &amp; fixtures</p>
+              <p class="text-xl sm:text-2xl font-extrabold text-[#f4dc82] font-mono tabular-nums">12+</p>
+              <p class="text-xs font-semibold text-slate-100">Specialized Disciplines</p>
+              <p class="text-[11px] text-slate-400">Complete hydraulic solutions</p>
             </div>
             <div class="p-4 sm:p-5 space-y-1">
-              <p class="text-xl sm:text-2xl font-extrabold text-[#e28fa6] font-mono tabular-nums">100%</p>
-              <p class="text-xs font-semibold text-slate-100">Hydrostatic Pressure Tested</p>
-              <p class="text-[11px] text-slate-400">Zero-leak validation before handover</p>
+              <p class="text-xl sm:text-2xl font-extrabold text-[#f4dc82] font-mono tabular-nums">0 Leak</p>
+              <p class="text-xs font-semibold text-slate-100">Hydrostatic Guarantee</p>
+              <p class="text-[11px] text-slate-400">Rigorous bar-pressure trials</p>
             </div>
             <div class="p-4 sm:p-5 space-y-1">
-              <p class="text-xl sm:text-2xl font-extrabold text-[#e28fa6] font-mono tabular-nums">A4 QR</p>
-              <p class="text-xs font-semibold text-slate-100">Verified Official Quotes</p>
-              <p class="text-[11px] text-slate-400">Tamper-evident document checksum</p>
+              <p class="text-xl sm:text-2xl font-extrabold text-[#f4dc82] font-mono tabular-nums">A4 QR</p>
+              <p class="text-xs font-semibold text-slate-100">Verified Secure Documents</p>
+              <p class="text-[11px] text-slate-400">Tamper-evident authenticity check</p>
             </div>
             <div class="p-4 sm:p-5 space-y-1">
-              <p class="text-xl sm:text-2xl font-extrabold text-[#e28fa6] font-mono tabular-nums">24h</p>
-              <p class="text-xs font-semibold text-slate-100">Rapid Maintenance Response</p>
-              <p class="text-[11px] text-slate-400">Emergency leak &amp; valve repair team</p>
+              <p class="text-xl sm:text-2xl font-extrabold text-[#f4dc82] font-mono tabular-nums">24/7</p>
+              <p class="text-xs font-semibold text-slate-100">Emergency Maintenance</p>
+              <p class="text-[11px] text-slate-400">Rapid dispatch across Dhaka</p>
             </div>
           </div>
         </section>
 
-        <!-- Asymmetric Core Services Bento Grid -->
-        <section id="services" class="max-w-6xl mx-auto px-4 sm:px-6 py-14 border-t border-slate-400/12 space-y-8">
+        <!-- Asymmetric Bento Services Grid -->
+        <section id="services" class="max-w-6xl mx-auto px-4 sm:px-6 py-14 border-t border-[#d4af37]/15 space-y-8">
           <div class="flex flex-wrap items-end justify-between gap-4">
             <div class="space-y-2 max-w-2xl">
-              <p class="text-xs font-semibold text-[#e28fa6]">Core Capabilities</p>
+              <p class="text-xs font-semibold text-[#f4dc82]">Engineering Portfolio</p>
               <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-100 tracking-tight" style="text-wrap: balance;">
-                Complete Plumbing &amp; Sanitary Infrastructure
+                Plumbing, Sanitary &amp; Hydronic Systems
               </h2>
             </div>
-            <a href="#contact" class="text-xs font-semibold text-[#e28fa6] hover:underline underline-offset-4 whitespace-nowrap">
-              Schedule technical survey
+            <a href="#contact" class="text-xs font-semibold text-[#f4dc82] hover:underline underline-offset-4 whitespace-nowrap">
+              Request custom estimate
             </a>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <!-- Featured Wide Card 01 -->
+            <!-- Card 01 -->
             <article class="md:col-span-2 se-card-hover overflow-hidden flex flex-col sm:flex-row">
-              <div class="sm:w-1/2 min-h-[220px] relative bg-gradient-to-br from-[#12213a] to-[#2e1622] flex items-center justify-center overflow-hidden">
+              <div class="sm:w-1/2 min-h-[220px] relative bg-[#0c1220] overflow-hidden">
                 <img
                   src="/images/service-pipelines.jpg"
-                  alt="PPR and CPVC water supply riser pipelines with brass gate valves"
+                  alt="PPR and CPVC water supply riser pipelines"
                   referrerPolicy="no-referrer"
                   class="w-full h-full object-cover" />
-                <div class="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent to-[#101b2e]/40"></div>
               </div>
               <div class="sm:w-1/2 p-6 flex flex-col justify-between space-y-4">
                 <div class="space-y-2">
-                  <p class="text-xs font-mono text-[#e28fa6]">01. Water Supply Engineering</p>
-                  <h3 class="text-lg font-bold text-slate-100">Water Supply Risers &amp; Concealed Piping</h3>
+                  <p class="text-xs font-mono text-[#f4dc82]">01. Water Supply Network</p>
+                  <h3 class="text-lg font-bold text-slate-100">PPR, CPVC &amp; GI High-Pressure Risers</h3>
                   <p class="text-xs text-slate-300/85 leading-relaxed">
-                    Thermal-fusion PPR, schedule-40 CPVC, and GI main distribution shafts with isolation gate valves, pressure-reducing manifolds, and hot/cold circuit balancing.
+                    Thermal fusion risers, dedicated pressure-reducing loops, and hot/cold distribution manifolds designed for optimal flow and zero pressure drops.
                   </p>
                 </div>
-                <p class="text-[11px] text-slate-400">Residential Towers · Commercial Complexes · Hospitals</p>
+                <span class="text-[11px] text-slate-400">High-Rise Towers · Commercial Plazas</span>
               </div>
             </article>
 
             <!-- Card 02 -->
             <article class="se-card-hover overflow-hidden flex flex-col">
-              <div class="h-44 relative bg-gradient-to-br from-[#12213a] to-[#2e1622] overflow-hidden">
+              <div class="h-44 relative bg-[#0c1220] overflow-hidden">
                 <img
                   src="/images/service-sanitary.jpg"
-                  alt="Luxury architectural bathroom sanitary fitting"
+                  alt="Luxury bathroom sanitary fixture installation"
                   referrerPolicy="no-referrer"
                   class="w-full h-full object-cover" />
               </div>
               <div class="p-5 space-y-2 flex-1">
-                <p class="text-xs font-mono text-[#e28fa6]">02. Sanitary Installation</p>
-                <h3 class="text-base font-bold text-slate-100">Luxury Bathroom Fitting</h3>
+                <p class="text-xs font-mono text-[#f4dc82]">02. Sanitary Fitting</p>
+                <h3 class="text-base font-bold text-slate-100">Luxury Bathroom Fit-Out</h3>
                 <p class="text-xs text-slate-300/85 leading-relaxed">
-                  Concealed cistern frames, wall-hung commodes, thermostatic shower mixers, and precision waterproofing seals.
+                  Concealed cisterns, thermostatic shower panels, wall-hung sanitary ware, and waterproof seal integration.
                 </p>
               </div>
             </article>
 
             <!-- Card 03 -->
             <article class="se-card-hover overflow-hidden flex flex-col">
-              <div class="h-44 relative bg-gradient-to-br from-[#12213a] to-[#2e1622] overflow-hidden">
+              <div class="h-44 relative bg-[#0c1220] overflow-hidden">
                 <img
                   src="/images/service-pumps.jpg"
-                  alt="Multi-stage stainless booster pump and overhead tank system"
+                  alt="Booster pump station"
                   referrerPolicy="no-referrer"
                   class="w-full h-full object-cover" />
               </div>
               <div class="p-5 space-y-2 flex-1">
-                <p class="text-xs font-mono text-[#e28fa6]">03. Pumping &amp; Storage</p>
-                <h3 class="text-base font-bold text-slate-100">Water Tanks &amp; Booster Pumps</h3>
+                <p class="text-xs font-mono text-[#f4dc82]">03. Pumping Automation</p>
+                <h3 class="text-base font-bold text-slate-100">Booster Pumps &amp; Storage Tanks</h3>
                 <p class="text-xs text-slate-300/85 leading-relaxed">
-                  Submersible, multi-stage pressure booster pumps, non-return check valves, and automated float-level controls.
+                  Multi-stage stainless steel booster pump stations, overhead tank sensors, and automated water level control.
                 </p>
               </div>
             </article>
 
-            <!-- Clean Typographic Cards 04-06 -->
+            <!-- Cards 04-06 -->
             <article class="md:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div class="se-card-hover p-5 flex flex-col justify-between space-y-3">
                 <div class="space-y-2">
-                  <p class="text-xs font-mono text-[#e28fa6]">04. Drainage</p>
-                  <h3 class="text-base font-bold text-slate-100">Sewerage &amp; Storm Lines</h3>
+                  <p class="text-xs font-mono text-[#f4dc82]">04. Drainage</p>
+                  <h3 class="text-base font-bold text-slate-100">Sewerage &amp; Storm Stacks</h3>
                   <p class="text-xs text-slate-300/85 leading-relaxed">
-                    Laser-leveled gradient soil and waste stacks, floor traps, catch basins, and inspection chambers built for zero backflow.
+                    Laser-graded gravity soil lines, trap ventilation, and grease interceptors preventing backflow and odors.
                   </p>
                 </div>
-                <span class="text-[11px] text-slate-400">uPVC Grade-B &amp; SWR</span>
+                <span class="text-[11px] text-slate-400">uPVC Grade-B SWR</span>
               </div>
               <div class="se-card-hover p-5 flex flex-col justify-between space-y-3">
                 <div class="space-y-2">
-                  <p class="text-xs font-mono text-[#e28fa6]">05. Kitchen &amp; Utility</p>
-                  <h3 class="text-base font-bold text-slate-100">Kitchen &amp; RO Integration</h3>
+                  <p class="text-xs font-mono text-[#f4dc82]">05. Kitchen &amp; RO</p>
+                  <h3 class="text-base font-bold text-slate-100">Kitchen Hydronics</h3>
                   <p class="text-xs text-slate-300/85 leading-relaxed">
-                    Grease interceptors, double-bowl sink drainage, dishwasher points, geyser thermal loops, and central RO feed lines.
+                    Heavy-duty sink traps, commercial dishwasher drainage, and central RO water supply lines.
                   </p>
                 </div>
-                <span class="text-[11px] text-slate-400">Apartment &amp; Restaurant Fit-out</span>
+                <span class="text-[11px] text-slate-400">Residential &amp; Hospitality</span>
               </div>
               <div class="se-card-hover p-5 flex flex-col justify-between space-y-3">
                 <div class="space-y-2">
-                  <p class="text-xs font-mono text-[#e28fa6]">06. Maintenance</p>
-                  <h3 class="text-base font-bold text-slate-100">Testing &amp; Rapid Repair</h3>
+                  <p class="text-xs font-mono text-[#f4dc82]">06. Maintenance</p>
+                  <h3 class="text-base font-bold text-slate-100">Hydrostatic Testing</h3>
                   <p class="text-xs text-slate-300/85 leading-relaxed">
-                    Hydrostatic pressure testing, concealed leak diagnostics, faulty valve replacement, and pipeline descaling.
+                    Certified pressure diagnostics, pipeline descaling, valve replacement, and emergency leak repairs.
                   </p>
                 </div>
-                <span class="text-[11px] text-slate-400">Certified Mechanic Dispatch</span>
+                <span class="text-[11px] text-slate-400">Certified Technicians</span>
               </div>
             </article>
           </div>
         </section>
 
-        <!-- Engineering Process & Client Testimonials -->
-        <section id="process" class="max-w-6xl mx-auto px-4 sm:px-6 py-14 border-t border-slate-400/12 grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <!-- Process & Testimonials -->
+        <section id="process" class="max-w-6xl mx-auto px-4 sm:px-6 py-14 border-t border-[#d4af37]/15 grid grid-cols-1 lg:grid-cols-12 gap-8">
           <div class="lg:col-span-5 space-y-5">
             <div class="space-y-1.5">
-              <p class="text-xs font-semibold text-[#e28fa6]">Execution Standard</p>
-              <h2 class="text-2xl font-extrabold text-slate-100 tracking-tight">How We Deliver Every Site</h2>
+              <p class="text-xs font-semibold text-[#f4dc82]">Execution Workflow</p>
+              <h2 class="text-2xl font-extrabold text-slate-100 tracking-tight">Our Precision Steps</h2>
             </div>
             <div class="space-y-3">
               @for (step of workflow; track step.num) {
                 <div class="se-card p-4 flex gap-3.5 items-start">
-                  <span class="font-mono text-xs font-bold text-[#e28fa6] pt-0.5 shrink-0">{{ step.num }}</span>
+                  <span class="font-mono text-xs font-bold text-[#f4dc82] pt-0.5 shrink-0">{{ step.num }}</span>
                   <div class="space-y-1">
                     <h3 class="text-sm font-bold text-slate-100">{{ step.title }}</h3>
                     <p class="text-xs text-slate-400 leading-relaxed">{{ step.desc }}</p>
@@ -243,16 +244,16 @@ import { ErpDataService } from './erp-data.service';
             </div>
           </div>
 
-          <div id="clients" class="lg:col-span-7 space-y-5">
+          <div id="testimonials" class="lg:col-span-7 space-y-5">
             <div class="space-y-1.5">
-              <p class="text-xs font-semibold text-[#e28fa6]">Client Feedback</p>
-              <h2 class="text-2xl font-extrabold text-slate-100 tracking-tight">Trusted by Property Owners &amp; Developers</h2>
+              <p class="text-xs font-semibold text-[#f4dc82]">Verified Reviews</p>
+              <h2 class="text-2xl font-extrabold text-slate-100 tracking-tight">Trusted by Developers &amp; Architects</h2>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               @for (rev of testimonials; track rev.name) {
                 <blockquote class="se-card p-5 flex flex-col justify-between space-y-4">
                   <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">“{{ rev.quote }}”</p>
-                  <footer class="pt-3 border-t border-slate-400/12 space-y-0.5">
+                  <footer class="pt-3 border-t border-[#d4af37]/15 space-y-0.5">
                     <p class="text-xs font-bold text-slate-100">{{ rev.name }}</p>
                     <p class="text-[11px] text-slate-400">{{ rev.role }} <span aria-hidden="true">·</span> {{ rev.project }}</p>
                   </footer>
@@ -262,30 +263,30 @@ import { ErpDataService } from './erp-data.service';
           </div>
         </section>
 
-        <!-- Contact & Live Service Booking -->
-        <section id="contact" class="max-w-6xl mx-auto px-4 sm:px-6 py-14 border-t border-slate-400/12 grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <!-- Contact Section -->
+        <section id="contact" class="max-w-6xl mx-auto px-4 sm:px-6 py-14 border-t border-[#d4af37]/15 grid grid-cols-1 lg:grid-cols-12 gap-8">
           <div class="lg:col-span-5 space-y-5">
             <div class="space-y-2">
-              <p class="text-xs font-semibold text-[#e28fa6]">Direct Dispatch</p>
+              <p class="text-xs font-semibold text-[#f4dc82]">Direct Dispatch Desk</p>
               <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-100 tracking-tight" style="text-wrap: balance;">
-                Book an Inspection or Request an Itemized Quote
+                Book Site Inspection or Request Quotation
               </h2>
               <p class="text-sm text-slate-400 leading-relaxed">
-                Submit your site requirements below. Our engineering desk logs your inquiry immediately and assigns a live tracking reference.
+                Submit project details to receive an itemized cost estimate and a secure tracking number.
               </p>
             </div>
 
             <div class="se-card p-5 space-y-3 text-xs text-slate-300">
               <div class="flex items-start gap-3">
-                <mat-icon class="text-[#e28fa6] !text-lg shrink-0">location_on</mat-icon>
+                <mat-icon class="text-[#d4af37] !text-lg shrink-0">location_on</mat-icon>
                 <span>Rampura Main Road, Hatirjheel, Dhaka-1219, Bangladesh</span>
               </div>
               <div class="flex items-center gap-3 font-mono">
-                <mat-icon class="text-[#e28fa6] !text-lg shrink-0">call</mat-icon>
+                <mat-icon class="text-[#d4af37] !text-lg shrink-0">call</mat-icon>
                 <span>+880 1800-000000</span>
               </div>
               <div class="flex items-center gap-3">
-                <mat-icon class="text-[#e28fa6] !text-lg shrink-0">mail</mat-icon>
+                <mat-icon class="text-[#d4af37] !text-lg shrink-0">mail</mat-icon>
                 <span>redbird.inc.co.bd&#64;gmail.com</span>
               </div>
             </div>
@@ -296,8 +297,8 @@ import { ErpDataService } from './erp-data.service';
               <div class="rounded-xl border border-emerald-400/35 bg-emerald-500/10 p-6 space-y-3 text-center">
                 <mat-icon class="text-emerald-400 !text-4xl">verified</mat-icon>
                 <h3 class="text-base font-bold text-slate-100">Service Request Logged</h3>
-                <p class="text-xs text-slate-300">Your Tracking Number: <strong class="font-mono text-white">{{ ref }}</strong></p>
-                <p class="text-xs text-slate-400">Our site supervisor will call you shortly to confirm the inspection time.</p>
+                <p class="text-xs text-slate-300">Tracking Number: <strong class="font-mono text-white">{{ ref }}</strong></p>
+                <p class="text-xs text-slate-400">Our engineering lead will call you shortly.</p>
                 <button type="button" (click)="trackingNo.set(null)" class="se-btn-secondary text-xs mt-2">Submit Another Inquiry</button>
               </div>
             } @else {
@@ -305,7 +306,7 @@ import { ErpDataService } from './erp-data.service';
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
                   <div>
                     <label for="pub-name" class="text-slate-300 font-semibold block mb-1">Full Name *</label>
-                    <input id="pub-name" name="customerName" type="text" [(ngModel)]="form.customerName" class="se-input" placeholder="e.g. Tariqul Islam" required />
+                    <input id="pub-name" name="customerName" type="text" [(ngModel)]="form.customerName" class="se-input" placeholder="Full name" required />
                   </div>
                   <div>
                     <label for="pub-phone" class="text-slate-300 font-semibold block mb-1">Mobile Number *</label>
@@ -323,7 +324,7 @@ import { ErpDataService } from './erp-data.service';
                     <select id="pub-urgency" name="urgency" [(ngModel)]="form.urgency" class="se-input">
                       <option value="normal">Standard Inspection</option>
                       <option value="urgent">Urgent (Within 24h)</option>
-                      <option value="emergency">Emergency Leak / Burst</option>
+                      <option value="emergency">Emergency Leak</option>
                     </select>
                   </div>
                   <div class="sm:col-span-2">
@@ -340,7 +341,7 @@ import { ErpDataService } from './erp-data.service';
                   </div>
                   <div class="sm:col-span-2">
                     <label for="pub-desc" class="text-slate-300 font-semibold block mb-1">Project Scope / Issue *</label>
-                    <textarea id="pub-desc" name="description" rows="3" [(ngModel)]="form.description" class="se-input" placeholder="Floors, bathroom count, or specific plumbing requirement..." required></textarea>
+                    <textarea id="pub-desc" name="description" rows="3" [(ngModel)]="form.description" class="se-input" placeholder="Describe the plumbing work or issue..." required></textarea>
                   </div>
                 </div>
                 @if (errorMsg(); as err) {
@@ -355,15 +356,44 @@ import { ErpDataService } from './erp-data.service';
         </section>
       </main>
 
-      <!-- Quiet Footer: Zero Admin Portal Links -->
-      <footer class="border-t border-slate-400/12 bg-[#070e1b] py-8 px-4 sm:px-6">
+      <!-- Video Modal Preview -->
+      @if (showVideoModal()) {
+        <div class="fixed inset-0 z-[500] bg-black/90 backdrop-blur-md p-4 flex items-center justify-center">
+          <div class="se-card max-w-3xl w-full p-4 space-y-4">
+            <div class="flex items-center justify-between border-b border-[#d4af37]/20 pb-3">
+              <h3 class="text-base font-bold text-slate-100 flex items-center gap-2">
+                <mat-icon class="text-[#d4af37]">smart_display</mat-icon>
+                <span>SOHEL ENTERPRISE — Automated Pressure Testing &amp; Plumbing Lab</span>
+              </h3>
+              <button type="button" (click)="showVideoModal.set(false)" class="text-slate-400 hover:text-white" aria-label="Close modal">
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+            <div class="aspect-video w-full rounded-xl overflow-hidden bg-black relative flex items-center justify-center border border-[#d4af37]/30">
+              <img src="/images/hero-tech-video-poster.jpg" alt="Technology preview" class="w-full h-full object-cover" />
+              <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-6">
+                <div class="space-y-1">
+                  <p class="text-sm font-bold text-white">Live Hydrostatic Testing Facility</p>
+                  <p class="text-xs text-slate-300">Demonstrating automated digital pressure gauges and thermal fusion joint integrity.</p>
+                </div>
+              </div>
+            </div>
+            <div class="flex justify-end">
+              <button type="button" (click)="showVideoModal.set(false)" class="se-btn-secondary text-xs py-2 px-4">Close Preview</button>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- Quiet Footer -->
+      <footer class="border-t border-[#d4af37]/15 bg-[#03050a] py-8 px-4 sm:px-6">
         <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
           <app-brand-logo [size]="32" subtitle="মেসার্স সোহেল এন্টারপ্রাইজ · Dhaka" />
           <div class="flex flex-wrap items-center gap-5">
-            <a href="#services" class="hover:text-[#e28fa6] transition-colors">Services</a>
-            <a href="#process" class="hover:text-[#e28fa6] transition-colors">Process</a>
-            <a routerLink="/verify" class="hover:text-[#e28fa6] transition-colors">Verify Document</a>
-            <a href="#contact" class="hover:text-[#e28fa6] transition-colors">Contact</a>
+            <a href="#technology" class="hover:text-[#f4dc82] transition-colors">Technology</a>
+            <a href="#services" class="hover:text-[#f4dc82] transition-colors">Services</a>
+            <a routerLink="/verify" class="hover:text-[#f4dc82] transition-colors">Verify Document</a>
+            <a href="#contact" class="hover:text-[#f4dc82] transition-colors">Contact</a>
           </div>
           <p class="text-[11px] text-slate-500">© {{ year }} SOHEL ENTERPRISE</p>
         </div>
@@ -378,7 +408,7 @@ export class LandingPageComponent {
   protected readonly submitting = signal(false);
   protected readonly trackingNo = signal<string | null>(null);
   protected readonly errorMsg = signal<string | null>(null);
-  protected readonly heroImgFailed = signal(false);
+  protected readonly showVideoModal = signal(false);
 
   protected readonly serviceCategories = [
     'Water Supply Pipelines',
@@ -390,36 +420,36 @@ export class LandingPageComponent {
   ];
 
   protected readonly workflow = [
-    { num: '01.', title: 'Technical Site Inspection', desc: 'Measurement survey of risers, wet areas, gradients, and pump head requirements.' },
-    { num: '02.', title: 'Itemized A4 Quotation', desc: 'Clear breakdown of pipe grades, sanitary fixtures, labor rates, and timeline.' },
-    { num: '03.', title: 'Standards-Based Execution', desc: 'Neat concealed chases, calibrated drainage slopes, and thermal-fusion joints.' },
-    { num: '04.', title: 'Pressure Test & Handover', desc: 'Hydrostatic bar-pressure certification with Mechanic & Manager sign-off.' },
+    { num: '01.', title: 'Hydraulic Survey & Design', desc: 'Precise flow calculations and pressure profiling for risers and fixture branches.' },
+    { num: '02.', title: 'Itemized Cost Estimation', desc: 'Transparent A4 quotations detailing pipe grades, fittings, and labor.' },
+    { num: '03.', title: 'Precision Installation', desc: 'Thermal fusion, laser-leveled drainage gradients, and concealed water seals.' },
+    { num: '04.', title: 'Hydrostatic Pressure Certification', desc: 'Rigorous bar-pressure testing and official quality sign-off before handover.' },
   ];
 
   protected readonly testimonials = [
     {
-      quote: 'Delivered full sanitary and PPR riser plumbing across our 8-story residential apartment ahead of schedule with zero leakage on pressure testing.',
-      name: 'Engr. Kamrul Hasan',
-      role: 'Managing Partner',
-      project: 'Greenview Heights, Banasree',
+      quote: 'Installed all concealed PPR lines and luxury bathroom fittings across our 10-story commercial building with zero leakage on pressure test.',
+      name: 'Engr. Tanvir Ahmed',
+      role: 'Project Director',
+      project: 'Gulshan Grand Tower',
     },
     {
-      quote: 'Very disciplined team. Their itemized A4 quotation kept material quantities transparent and bathroom fittings aligned cleanly.',
-      name: 'Mahmudul Haque',
+      quote: 'Their itemized A4 quotation and transparent material tracking made budgeting straightforward. Exceptional workmanship.',
+      name: 'Dr. Zobair Hossain',
       role: 'Property Owner',
-      project: 'Uttara Sector 11 Residence',
+      project: 'Dhanmondi Lake View Residence',
     },
     {
-      quote: 'Replaced our commercial booster pump manifold and resolved recurring basement backflow in a single planned shutdown.',
-      name: 'Farhana Rahman',
-      role: 'Facility Administrator',
-      project: 'Rampura Commercial Arcade',
+      quote: 'Rapid response for our booster pump automation upgrade. The system runs flawlessly with automated tank control.',
+      name: 'Nasrin Sultana',
+      role: 'Facility Manager',
+      project: 'Uttara Heights Complex',
     },
     {
-      quote: 'Clean workmanship on concealed cisterns and rain showers. Every line was labeled and tested before tiling started.',
-      name: 'Sajjadul Karim',
-      role: 'Interior Architect',
-      project: 'Gulshan Duplex Renovation',
+      quote: 'Clean concealed drainage gradient work and waterproof testing. Highly professional plumbing contractors in Dhaka.',
+      name: 'Arifur Rahman',
+      role: 'Chief Architect',
+      project: 'Banani Commercial Plaza',
     },
   ];
 
@@ -441,11 +471,15 @@ export class LandingPageComponent {
     description: '',
   };
 
+  toggleVideoModal() {
+    this.showVideoModal.set(true);
+  }
+
   async submit() {
     this.errorMsg.set(null);
     const phone = this.form.mobileNumber.trim();
     if (!this.form.customerName.trim() || phone.length < 8 || !this.form.description.trim()) {
-      this.errorMsg.set('Please enter your name, a valid mobile number, and brief project details.');
+      this.errorMsg.set('Please enter your name, a valid mobile number, and project details.');
       return;
     }
     this.submitting.set(true);

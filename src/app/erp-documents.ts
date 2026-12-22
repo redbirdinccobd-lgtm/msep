@@ -33,18 +33,18 @@ import { A4DocumentPayload } from './document-engine';
         <div class="se-card overflow-x-auto">
           <table class="w-full text-left text-xs min-w-[680px]">
             <thead>
-              <tr class="border-b border-slate-400/15 bg-[#080f1c] text-[11px] uppercase text-slate-400">
+              <tr class="border-b border-[#d4af37]/15 bg-[#080e1a] text-[11px] uppercase text-slate-400">
                 <th class="py-3 px-4">Ref / Checksum</th><th class="py-3 px-4">Type / Title</th><th class="py-3 px-4">Party</th>
                 <th class="py-3 px-4">Status</th><th class="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               @for (d of data.documents(); track d.id) {
-                <tr class="border-b border-slate-400/10 hover:bg-[#132035]/50">
-                  <td class="py-3 px-4 font-mono"><p class="text-sky-400 font-semibold">{{ d.refNo }}</p><p class="text-[10px] text-slate-500">{{ d.checksum }}</p></td>
+                <tr class="border-b border-[#d4af37]/12 hover:bg-[#132035]/50">
+                  <td class="py-3 px-4 font-mono"><p class="text-[#f4dc82] font-semibold">{{ d.refNo }}</p><p class="text-[10px] text-slate-500">{{ d.checksum }}</p></td>
                   <td class="py-3 px-4"><p class="text-[10px] font-bold uppercase text-slate-400">{{ d.docType }}</p><p class="font-semibold text-slate-100">{{ d.title }}</p></td>
                   <td class="py-3 px-4 text-slate-300">{{ d.partyName || '—' }}</td>
-                  <td class="py-3 px-4"><span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded border border-sky-400/30 bg-sky-400/10 text-sky-300">{{ d.status }}</span></td>
+                  <td class="py-3 px-4"><span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded border border-sky-400/30 bg-[#d4af37]/10 text-[#f4dc82]">{{ d.status }}</span></td>
                   <td class="py-3 px-4 text-right">
                     <div class="inline-flex gap-2">
                       <button type="button" (click)="preview(d)" class="se-btn-secondary text-[11px] py-1 px-2.5">Open A4</button>

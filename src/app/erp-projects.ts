@@ -49,25 +49,25 @@ import { A4DocumentPayload } from './document-engine';
               <div class="space-y-2.5">
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0">
-                    <p class="text-[10px] font-mono text-sky-400 uppercase">{{ p.code }}</p>
+                    <p class="text-[10px] font-mono text-[#f4dc82] uppercase">{{ p.code }}</p>
                     <h3 class="text-base font-bold text-slate-100 truncate">{{ p.name }}</h3>
                     <p class="text-xs text-slate-400">{{ p.location }} · Owner: {{ p.ownerName || '—' }}</p>
                   </div>
                   <span class="shrink-0 text-[10px] font-bold uppercase px-2 py-0.5 rounded border"
-                    [class]="p.status === 'Active' ? 'border-sky-400/35 bg-sky-400/10 text-sky-300' : p.status === 'Completed' ? 'border-emerald-400/35 bg-emerald-400/10 text-emerald-300' : p.status === 'On Hold' ? 'border-amber-400/35 bg-amber-400/10 text-amber-300' : 'border-slate-400/25 bg-slate-800 text-slate-300'">
+                    [class]="p.status === 'Active' ? 'border-[#d4af37]/35 bg-[#d4af37]/10 text-[#f4dc82]' : p.status === 'Completed' ? 'border-emerald-400/35 bg-emerald-400/10 text-emerald-300' : p.status === 'On Hold' ? 'border-amber-400/35 bg-amber-400/10 text-amber-300' : 'border-slate-400/25 bg-slate-800 text-slate-300'">
                     {{ p.status }}
                   </span>
                 </div>
 
-                <div class="grid grid-cols-3 gap-2 text-xs bg-[#080f1c] border border-slate-400/10 rounded-xl p-2.5">
+                <div class="grid grid-cols-3 gap-2 text-xs bg-[#080e1a] border border-[#d4af37]/12 rounded-xl p-2.5">
                   <div><p class="text-[10px] text-slate-500">Budget</p><p class="font-mono font-semibold text-slate-200 tabular-nums">৳{{ p.budget | number:'1.0-0' }}</p></div>
                   <div><p class="text-[10px] text-slate-500">Spent</p><p class="font-mono font-semibold text-amber-300 tabular-nums">৳{{ p.spentAmount | number:'1.0-0' }}</p></div>
-                  <div><p class="text-[10px] text-slate-500">Progress</p><p class="font-mono font-semibold text-sky-300 tabular-nums">{{ p.progressPercent }}%</p></div>
+                  <div><p class="text-[10px] text-slate-500">Progress</p><p class="font-mono font-semibold text-[#f4dc82] tabular-nums">{{ p.progressPercent }}%</p></div>
                 </div>
 
                 <div class="flex flex-wrap gap-1.5">
                   @for (cat of (p.plumbingCategories || []).slice(0, 4); track cat) {
-                    <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 border border-slate-400/15 text-slate-300">{{ cat }}</span>
+                    <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 border border-[#d4af37]/15 text-slate-300">{{ cat }}</span>
                   }
                   @if ((p.plumbingCategories || []).length > 4) {
                     <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400">+{{ p.plumbingCategories.length - 4 }} more</span>
@@ -75,7 +75,7 @@ import { A4DocumentPayload } from './document-engine';
                 </div>
               </div>
 
-              <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-400/10">
+              <div class="flex flex-wrap gap-2 pt-2 border-t border-[#d4af37]/12">
                 <button type="button" (click)="openDetail(p)" class="se-btn-secondary text-xs py-1.5 px-3">Details &amp; Reports</button>
                 <button type="button" (click)="emitProjectDoc(p, 'Project Report')" class="se-btn-secondary text-xs py-1.5 px-3">A4 Report</button>
                 @if (p.status === 'Completed' || p.progressPercent >= 100) {
@@ -96,7 +96,7 @@ import { A4DocumentPayload } from './document-engine';
       @if (showForm()) {
         <div class="fixed inset-0 z-[400] bg-slate-950/85 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto flex items-start justify-center">
           <div class="se-card w-full max-w-2xl p-5 sm:p-6 space-y-4 my-4">
-            <div class="flex items-center justify-between border-b border-slate-400/10 pb-3">
+            <div class="flex items-center justify-between border-b border-[#d4af37]/12 pb-3">
               <h3 class="text-base font-bold text-slate-100">{{ editingId ? 'Edit Site Profile' : 'New Site Profile' }}</h3>
               <button type="button" (click)="showForm.set(false)" class="text-slate-400 hover:text-slate-200"><mat-icon>close</mat-icon></button>
             </div>
@@ -126,7 +126,7 @@ import { A4DocumentPayload } from './document-engine';
               <p class="text-xs font-semibold text-slate-300">Plumbing Work Categories</p>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 @for (cat of categories; track cat) {
-                  <label class="flex items-center gap-2 text-xs text-slate-300 bg-[#080f1c] border border-slate-400/10 rounded-lg px-2.5 py-1.5 cursor-pointer">
+                  <label class="flex items-center gap-2 text-xs text-slate-300 bg-[#080e1a] border border-[#d4af37]/12 rounded-lg px-2.5 py-1.5 cursor-pointer">
                     <input type="checkbox" [checked]="form.plumbingCategories.includes(cat)" (change)="toggleCategory(cat)" class="accent-sky-400" />
                     <span>{{ cat }}</span>
                   </label>
@@ -145,9 +145,9 @@ import { A4DocumentPayload } from './document-engine';
       @if (selectedProject(); as proj) {
         <div class="fixed inset-0 z-[400] bg-slate-950/85 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto flex items-start justify-center">
           <div class="se-card w-full max-w-3xl p-5 sm:p-6 space-y-5 my-4">
-            <div class="flex items-start justify-between border-b border-slate-400/10 pb-3">
+            <div class="flex items-start justify-between border-b border-[#d4af37]/12 pb-3">
               <div>
-                <p class="text-[10px] font-mono text-sky-400">{{ proj.code }}</p>
+                <p class="text-[10px] font-mono text-[#f4dc82]">{{ proj.code }}</p>
                 <h3 class="text-lg font-bold text-slate-100">{{ proj.name }}</h3>
                 <p class="text-xs text-slate-400">{{ proj.address || proj.location }} · {{ proj.ownerName }} ({{ proj.ownerPhone || '—' }})</p>
               </div>
@@ -155,9 +155,9 @@ import { A4DocumentPayload } from './document-engine';
             </div>
 
             <div class="space-y-3">
-              <h4 class="text-xs font-bold uppercase tracking-wider text-sky-300">Daily Site Reports</h4>
+              <h4 class="text-xs font-bold uppercase tracking-wider text-[#f4dc82]">Daily Site Reports</h4>
               @if (fb.canManageProjects()) {
-                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 bg-[#080f1c] p-3 rounded-xl border border-slate-400/10">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 bg-[#080e1a] p-3 rounded-xl border border-[#d4af37]/12">
                   <div class="sm:col-span-3"><label for="dr-date" class="sr-only">Date</label><input id="dr-date" type="date" [(ngModel)]="reportDraft.date" class="se-input text-xs" /></div>
                   <div class="sm:col-span-2"><label for="dr-workers" class="sr-only">Workers</label><input id="dr-workers" type="number" min="0" [(ngModel)]="reportDraft.workersPresent" placeholder="Workers" class="se-input text-xs font-mono" /></div>
                   <div class="sm:col-span-5"><label for="dr-sum" class="sr-only">Summary</label><input id="dr-sum" type="text" [(ngModel)]="reportDraft.summary" placeholder="Work completed today..." class="se-input text-xs" /></div>
@@ -166,7 +166,7 @@ import { A4DocumentPayload } from './document-engine';
               }
               <div class="space-y-2 max-h-48 overflow-y-auto">
                 @for (rep of (proj.dailyReports || []); track rep.id) {
-                  <div class="rounded-xl bg-[#080f1c] border border-slate-400/10 p-3 text-xs">
+                  <div class="rounded-xl bg-[#080e1a] border border-[#d4af37]/12 p-3 text-xs">
                     <div class="flex justify-between text-slate-400 mb-1"><span class="font-mono">{{ rep.date }}</span><span>{{ rep.workersPresent }} workers · {{ rep.authorName }}</span></div>
                     <p class="text-slate-200">{{ rep.summary }}</p>
                   </div>
@@ -178,7 +178,7 @@ import { A4DocumentPayload } from './document-engine';
 
             <div class="space-y-3">
               <div class="flex items-center justify-between">
-                <h4 class="text-xs font-bold uppercase tracking-wider text-sky-300">Site Photos &amp; Attachments</h4>
+                <h4 class="text-xs font-bold uppercase tracking-wider text-[#f4dc82]">Site Photos &amp; Attachments</h4>
                 @if (fb.canManageProjects()) {
                   <label for="proj-photo-upload" class="se-btn-secondary text-xs py-1.5 px-3 cursor-pointer">
                     <mat-icon class="!text-sm">upload</mat-icon>
@@ -189,7 +189,7 @@ import { A4DocumentPayload } from './document-engine';
               </div>
               <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 @for (att of (proj.attachments || []); track att.id) {
-                  <div class="rounded-xl overflow-hidden border border-slate-400/15 bg-[#080f1c]">
+                  <div class="rounded-xl overflow-hidden border border-[#d4af37]/15 bg-[#080e1a]">
                     <img [src]="att.dataUrl" [alt]="att.name" class="w-full h-24 object-cover" />
                     <p class="text-[10px] text-slate-400 truncate px-2 py-1">{{ att.name }}</p>
                   </div>

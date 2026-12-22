@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { FirebaseService } from './firebase.service';
@@ -10,6 +11,7 @@ import { AuthComponent } from './auth';
 import { A4DocumentPayload, DocumentEngineComponent } from './document-engine';
 import { ErpOverviewComponent } from './erp-overview';
 import { ErpProjectsComponent } from './erp-projects';
+import { ErpChecklistComponent } from './erp-checklist';
 import { ErpContractorsComponent } from './erp-contractors';
 import { ErpWorkersComponent } from './erp-workers';
 import { ErpAttendanceComponent } from './erp-attendance';
@@ -21,15 +23,20 @@ import { ErpAiComponent } from './erp-ai';
 import { ErpReportsComponent } from './erp-reports';
 import { ErpSettingsComponent } from './erp-settings';
 
-interface NavItem { id: string; label: string; icon: string; }
+interface NavItem {
+  id: string;
+  label: string;
+  bnLabel: string;
+  icon: string;
+}
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-dashboard',
   standalone: true,
   imports: [
-    CommonModule, MatIconModule, BrandLogoComponent, AuthComponent, DocumentEngineComponent,
-    ErpOverviewComponent, ErpProjectsComponent, ErpContractorsComponent, ErpWorkersComponent,
+    CommonModule, FormsModule, MatIconModule, BrandLogoComponent, AuthComponent, DocumentEngineComponent,
+    ErpOverviewComponent, ErpProjectsComponent, ErpChecklistComponent, ErpContractorsComponent, ErpWorkersComponent,
     ErpAttendanceComponent, ErpQuotationsComponent, ErpMaterialsComponent, ErpAccountsComponent,
     ErpDocumentsComponent, ErpAiComponent, ErpReportsComponent, ErpSettingsComponent,
   ],
@@ -37,10 +44,10 @@ interface NavItem { id: string; label: string; icon: string; }
     <div class="fixed top-4 right-4 z-[700] flex flex-col gap-2 max-w-xs w-full pointer-events-none">
       @for (n of notify.notifications(); track n.id) {
         <div
-          class="pointer-events-auto rounded-xl border px-3.5 py-2.5 text-xs font-semibold shadow-xl flex items-center justify-between gap-2"
-          [class]="n.type === 'error' ? 'bg-rose-950/95 border-rose-500/40 text-rose-100' : n.type === 'warning' ? 'bg-amber-950/95 border-amber-500/40 text-amber-100' : 'bg-[#101b2e]/95 border-[#c96c86]/45 text-slate-100'">
+          class="pointer-events-auto rounded-xl border px-3.5 py-2.5 text-xs font-semibold shadow-2xl flex items-center justify-between gap-2 backdrop-blur"
+          [class]="n.type === 'error' ? 'bg-rose-950/95 border-rose-500/45 text-rose-100' : n.type === 'warning' ? 'bg-amber-950/95 border-amber-500/45 text-amber-100' : 'bg-[#0c1220]/95 border-[#d4af37]/45 text-slate-100'">
           <span>{{ n.message }}</span>
-          <button type="button" (click)="notify.remove(n.id)" class="opacity-70 hover:opacity-100" aria-label="Dismiss notification">
+          <button type="button" (click)="notify.remove(n.id)" class="opacity-70 hover:opacity-100 p-1" aria-label="Dismiss notification">
             <mat-icon class="!text-sm">close</mat-icon>
           </button>
         </div>
@@ -50,7 +57,7 @@ interface NavItem { id: string; label: string; icon: string; }
     @if (!fb.authReady()) {
       <div class="min-h-screen text-slate-300 flex items-center justify-center">
         <div class="flex items-center gap-3 text-sm">
-          <mat-icon class="animate-spin text-[#e28fa6]">autorenew</mat-icon>
+          <mat-icon class="animate-spin text-[#f4dc82]">autorenew</mat-icon>
           <span>Initializing SOHEL ENTERPRISE Admin ERP...</span>
         </div>
       </div>
@@ -58,8 +65,9 @@ interface NavItem { id: string; label: string; icon: string; }
       <app-auth (authenticated)="activeTab.set('overview')" (backToPublic)="goToPublicSite()" />
     } @else {
       <div class="min-h-screen text-slate-200 flex">
-        <aside class="hidden lg:flex lg:flex-col lg:w-64 shrink-0 border-r border-slate-400/12 bg-[#0c1627] sticky top-0 h-screen">
-          <div class="p-4 border-b border-slate-400/12">
+        <!-- Desktop Sidebar -->
+        <aside class="hidden lg:flex lg:flex-col lg:w-64 shrink-0 border-r border-[#d4af37]/15 bg-[#080d18] sticky top-0 h-screen">
+          <div class="p-4 border-b border-[#d4af37]/15">
             <app-brand-logo [size]="38" subtitle="Private Admin ERP" />
           </div>
           <nav class="flex-1 overflow-y-auto p-3 space-y-1" aria-label="Admin ERP navigation">
@@ -67,63 +75,103 @@ interface NavItem { id: string; label: string; icon: string; }
               <button
                 type="button"
                 (click)="selectTab(item.id)"
-                class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap"
-                [class]="activeTab() === item.id ? 'bg-[#8f344e]/25 text-[#f2b3c4] border border-[#c96c86]/40' : 'text-slate-400 hover:text-slate-100 hover:bg-[#15243c] border border-transparent'">
-                <mat-icon class="!text-lg">{{ item.icon }}</mat-icon>
-                <span>{{ item.label }}</span>
+                class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap"
+                [class]="activeTab() === item.id ? 'bg-[#d4af37]/15 text-[#f4dc82] border border-[#d4af37]/40 shadow-sm' : 'text-slate-400 hover:text-slate-100 hover:bg-[#131c30] border border-transparent'">
+                <span class="flex items-center gap-3 min-w-0">
+                  <mat-icon class="!text-lg shrink-0">{{ item.icon }}</mat-icon>
+                  <span class="truncate">{{ item.label }}</span>
+                </span>
+                <span class="text-[10px] opacity-70 font-normal">{{ item.bnLabel }}</span>
               </button>
             }
           </nav>
-          <div class="p-3 border-t border-slate-400/12 space-y-2">
+          <div class="p-3 border-t border-[#d4af37]/15 space-y-2.5 bg-[#060a13]">
             <div class="px-2 py-1">
-              <p class="text-xs font-bold text-slate-200 truncate">{{ fb.profile()?.displayName }}</p>
-              <p class="text-[10px] text-[#e28fa6] font-semibold">{{ fb.getRoleLabel(fb.currentRole()) }}</p>
+              <p class="text-xs font-bold text-slate-100 truncate">{{ fb.profile()?.displayName }}</p>
+              <p class="text-[10px] text-[#f4dc82] font-semibold">{{ fb.getRoleLabel(fb.currentRole()) }}</p>
             </div>
             <div class="flex gap-2">
-              <button type="button" (click)="goToPublicSite()" class="flex-1 se-btn-secondary text-[11px] py-1.5 px-2">Public Site</button>
-              <button type="button" (click)="fb.logout()" class="flex-1 se-btn-danger text-[11px] py-1.5 px-2">Sign Out</button>
+              <button type="button" (click)="goToPublicSite()" class="flex-1 se-btn-secondary text-[11px] py-2 px-2">Public Site</button>
+              <button type="button" (click)="fb.logout()" class="flex-1 se-btn-danger text-[11px] py-2 px-2">Sign Out</button>
             </div>
           </div>
         </aside>
 
+        <!-- Mobile Slide Drawer with Quick Module Search -->
         @if (drawerOpen()) {
           <div class="fixed inset-0 z-[300] lg:hidden flex">
-            <button type="button" class="fixed inset-0 bg-slate-950/80" (click)="drawerOpen.set(false)" aria-label="Close navigation menu"></button>
-            <div class="relative z-10 w-64 max-w-[82vw] bg-[#0c1627] border-r border-slate-400/15 h-full flex flex-col">
-              <div class="p-4 border-b border-slate-400/12 flex items-center justify-between">
-                <app-brand-logo [size]="32" subtitle="Admin ERP" />
-                <button type="button" (click)="drawerOpen.set(false)" class="text-slate-400" aria-label="Close menu"><mat-icon>close</mat-icon></button>
+            <button type="button" class="fixed inset-0 bg-black/80 backdrop-blur-sm" (click)="drawerOpen.set(false)" aria-label="Close navigation menu"></button>
+            <div class="relative z-10 w-72 max-w-[85vw] bg-[#080d18] border-r border-[#d4af37]/25 h-full flex flex-col shadow-2xl">
+              <div class="p-4 border-b border-[#d4af37]/15 flex items-center justify-between">
+                <app-brand-logo [size]="34" subtitle="মেসার্স সোহেল ERP" />
+                <button type="button" (click)="drawerOpen.set(false)" class="text-slate-300 hover:text-white p-2 rounded-lg" aria-label="Close menu">
+                  <mat-icon>close</mat-icon>
+                </button>
+              </div>
+              <div class="p-3 border-b border-[#d4af37]/10">
+                <label for="mobile-nav-search" class="sr-only">Search modules</label>
+                <input
+                  id="mobile-nav-search"
+                  type="text"
+                  [(ngModel)]="menuSearch"
+                  placeholder="মডিউল খুঁজুন (Search module)..."
+                  class="se-input py-2 text-xs" />
               </div>
               <nav class="flex-1 overflow-y-auto p-3 space-y-1">
-                @for (item of navItems; track item.id) {
+                @for (item of filteredNavItems(); track item.id) {
                   <button
                     type="button"
                     (click)="selectTab(item.id)"
-                    class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap"
-                    [class]="activeTab() === item.id ? 'bg-[#8f344e]/25 text-[#f2b3c4] border border-[#c96c86]/40' : 'text-slate-300 hover:bg-[#15243c] border border-transparent'">
-                    <mat-icon class="!text-lg">{{ item.icon }}</mat-icon>
-                    <span>{{ item.label }}</span>
+                    class="w-full min-h-[44px] flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap"
+                    [class]="activeTab() === item.id ? 'bg-[#d4af37]/18 text-[#f4dc82] border border-[#d4af37]/40' : 'text-slate-300 hover:bg-[#131c30] border border-transparent'">
+                    <span class="flex items-center gap-3">
+                      <mat-icon class="!text-lg">{{ item.icon }}</mat-icon>
+                      <span>{{ item.label }}</span>
+                    </span>
+                    <span class="text-[11px] opacity-75 font-normal">{{ item.bnLabel }}</span>
                   </button>
                 }
               </nav>
-              <div class="p-3 border-t border-slate-400/12 flex gap-2">
-                <button type="button" (click)="goToPublicSite()" class="flex-1 se-btn-secondary text-xs py-2">Public Site</button>
-                <button type="button" (click)="fb.logout()" class="flex-1 se-btn-danger text-xs py-2">Sign Out</button>
+              <div class="p-3 border-t border-[#d4af37]/15 space-y-2 bg-[#060a13]">
+                <div class="px-2">
+                  <p class="text-xs font-bold text-slate-100 truncate">{{ fb.profile()?.displayName }}</p>
+                  <p class="text-[10px] text-[#f4dc82]">{{ fb.getRoleLabel(fb.currentRole()) }}</p>
+                </div>
+                <div class="flex gap-2">
+                  <button type="button" (click)="goToPublicSite()" class="flex-1 min-h-[44px] se-btn-secondary text-xs py-2">Public Site</button>
+                  <button type="button" (click)="fb.logout()" class="flex-1 min-h-[44px] se-btn-danger text-xs py-2">Sign Out</button>
+                </div>
               </div>
             </div>
           </div>
         }
 
+        <!-- Main Workspace Column -->
         <div class="flex-1 min-w-0 flex flex-col min-h-screen">
-          <header class="sticky top-0 z-30 h-14 bg-[#0c1627]/95 backdrop-blur border-b border-slate-400/12 px-3 sm:px-6 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <button type="button" (click)="drawerOpen.set(true)" class="lg:hidden p-1.5 rounded-lg text-slate-300 hover:bg-[#15243c]" aria-label="Open menu">
+          <header class="sticky top-0 z-30 h-14 bg-[#080d18]/95 backdrop-blur-md border-b border-[#d4af37]/15 px-3 sm:px-6 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2 min-w-0">
+              <button type="button" (click)="drawerOpen.set(true)" class="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[#f4dc82] hover:bg-[#131c30]" aria-label="Open menu">
                 <mat-icon>menu</mat-icon>
               </button>
-              <h1 class="text-sm sm:text-base font-bold text-slate-100 truncate">{{ currentTabLabel() }}</h1>
+              <div class="min-w-0">
+                <h1 class="text-sm sm:text-base font-bold text-slate-100 truncate leading-tight">{{ currentTab().label }}</h1>
+                <p class="text-[10px] text-[#f4dc82]/85 leading-none sm:hidden">{{ currentTab().bnLabel }}</p>
+              </div>
             </div>
-            <div class="flex items-center gap-2">
-              <button type="button" (click)="data.refreshAll()" [disabled]="data.loading()" class="se-btn-secondary text-[11px] py-1.5 px-3">
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                (click)="selectTab('ai')"
+                class="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold bg-[#d4af37]/15 border border-[#d4af37]/40 text-[#f4dc82] hover:bg-[#d4af37]/25 transition-colors">
+                <mat-icon class="!text-base">mic</mat-icon>
+                <span class="hidden sm:inline">Live AI</span>
+              </button>
+              <button
+                type="button"
+                (click)="data.refreshAll()"
+                [disabled]="data.loading()"
+                class="se-btn-secondary min-h-[38px] text-[11px] py-1.5 px-3"
+                aria-label="Sync Firestore data">
                 <mat-icon class="!text-base" [class.animate-spin]="data.loading()">sync</mat-icon>
                 <span class="hidden sm:inline">Sync</span>
               </button>
@@ -134,6 +182,7 @@ interface NavItem { id: string; label: string; icon: string; }
             @switch (activeTab()) {
               @case ('overview') { <app-erp-overview (navigate)="selectTab($event)" /> }
               @case ('projects') { <app-erp-projects (openDoc)="activeDoc.set($event)" /> }
+              @case ('checklist') { <app-erp-checklist (openDoc)="activeDoc.set($event)" (navigate)="selectTab($event)" /> }
               @case ('contractors') { <app-erp-contractors /> }
               @case ('workers') { <app-erp-workers /> }
               @case ('attendance') { <app-erp-attendance (openDoc)="activeDoc.set($event)" /> }
@@ -148,15 +197,16 @@ interface NavItem { id: string; label: string; icon: string; }
             }
           </main>
 
-          <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-[#0c1627]/95 backdrop-blur border-t border-slate-400/15 grid grid-cols-5 px-1" aria-label="Quick mobile navigation">
+          <!-- Thumb-Friendly Mobile Bottom Navigation Bar -->
+          <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 h-[66px] bg-[#080d18]/98 backdrop-blur-md border-t border-[#d4af37]/20 grid grid-cols-5 px-1 pb-1" aria-label="Quick mobile navigation">
             @for (item of bottomNav; track item.id) {
               <button
                 type="button"
-                (click)="selectTab(item.id)"
-                class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold"
-                [class]="activeTab() === item.id ? 'text-[#e28fa6]' : 'text-slate-400'">
+                (click)="item.id === 'menu' ? drawerOpen.set(true) : selectTab(item.id)"
+                class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold rounded-xl transition-colors"
+                [class]="activeTab() === item.id ? 'text-[#f4dc82] bg-[#d4af37]/10' : 'text-slate-400 active:bg-[#131c30]'">
                 <mat-icon class="!text-xl">{{ item.icon }}</mat-icon>
-                <span class="truncate max-w-full">{{ item.label }}</span>
+                <span class="truncate max-w-full leading-tight">{{ item.label }}</span>
               </button>
             }
           </nav>
@@ -178,35 +228,44 @@ export class DashboardComponent {
   readonly activeTab = signal<string>('overview');
   readonly drawerOpen = signal<boolean>(false);
   readonly activeDoc = signal<A4DocumentPayload | null>(null);
+  protected menuSearch = '';
 
   protected readonly navItems: NavItem[] = [
-    { id: 'overview', label: 'Overview', icon: 'dashboard' },
-    { id: 'projects', label: 'Projects', icon: 'engineering' },
-    { id: 'contractors', label: 'Contractors', icon: 'handshake' },
-    { id: 'workers', label: 'Workers', icon: 'badge' },
-    { id: 'attendance', label: 'Attendance', icon: 'fact_check' },
-    { id: 'quotations', label: 'Quotations', icon: 'request_quote' },
-    { id: 'materials', label: 'Materials', icon: 'inventory_2' },
-    { id: 'accounts', label: 'Accounts', icon: 'account_balance_wallet' },
-    { id: 'documents', label: 'Documents', icon: 'description' },
-    { id: 'ai', label: 'AI Assistant', icon: 'mic' },
-    { id: 'reports', label: 'Reports', icon: 'assessment' },
-    { id: 'settings', label: 'Settings', icon: 'settings' },
+    { id: 'overview', label: 'Overview', bnLabel: 'ড্যাশবোর্ড', icon: 'dashboard' },
+    { id: 'projects', label: 'Projects', bnLabel: 'সাইটসমূহ', icon: 'engineering' },
+    { id: 'checklist', label: 'Sanitary Checklist', bnLabel: 'চেকলিস্ট', icon: 'checklist' },
+    { id: 'quotations', label: 'Quotations', bnLabel: 'কোটেশন', icon: 'request_quote' },
+    { id: 'attendance', label: 'Attendance', bnLabel: 'হাজিরা', icon: 'fact_check' },
+    { id: 'workers', label: 'Workers', bnLabel: 'কর্মচারী', icon: 'badge' },
+    { id: 'contractors', label: 'Contractors', bnLabel: 'ঠিকাদার', icon: 'handshake' },
+    { id: 'materials', label: 'Materials', bnLabel: 'মালামাল', icon: 'inventory_2' },
+    { id: 'accounts', label: 'Accounts', bnLabel: 'হিসাব', icon: 'account_balance_wallet' },
+    { id: 'documents', label: 'A4 Documents', bnLabel: 'ডকুমেন্ট', icon: 'description' },
+    { id: 'ai', label: 'Live Voice AI', bnLabel: 'ভয়েস এআই', icon: 'mic' },
+    { id: 'reports', label: 'Reports', bnLabel: 'রিপোর্ট', icon: 'assessment' },
+    { id: 'settings', label: 'Settings', bnLabel: 'সেটিংস', icon: 'settings' },
   ];
 
   protected readonly bottomNav: NavItem[] = [
-    { id: 'overview', label: 'Home', icon: 'dashboard' },
-    { id: 'projects', label: 'Sites', icon: 'engineering' },
-    { id: 'quotations', label: 'Quotes', icon: 'request_quote' },
-    { id: 'materials', label: 'Stock', icon: 'inventory_2' },
-    { id: 'ai', label: 'AI', icon: 'mic' },
+    { id: 'overview', label: 'হোম', bnLabel: 'Home', icon: 'dashboard' },
+    { id: 'projects', label: 'সাইট', bnLabel: 'Sites', icon: 'engineering' },
+    { id: 'quotations', label: 'কোটেশন', bnLabel: 'Quotes', icon: 'request_quote' },
+    { id: 'ai', label: 'ভয়েস AI', bnLabel: 'Voice AI', icon: 'mic' },
+    { id: 'menu', label: 'মেনু', bnLabel: 'Menu', icon: 'apps' },
   ];
 
-  protected readonly currentTabLabel = computed(() => this.navItems.find((i) => i.id === this.activeTab())?.label || 'Overview');
+  protected readonly filteredNavItems = computed(() => {
+    const q = this.menuSearch.trim().toLowerCase();
+    if (!q) return this.navItems;
+    return this.navItems.filter((i) => `${i.label} ${i.bnLabel}`.toLowerCase().includes(q));
+  });
+
+  protected readonly currentTab = computed(() => this.navItems.find((i) => i.id === this.activeTab()) || this.navItems[0]);
 
   selectTab(id: string) {
     this.activeTab.set(id);
     this.drawerOpen.set(false);
+    this.menuSearch = '';
   }
 
   goToPublicSite() {

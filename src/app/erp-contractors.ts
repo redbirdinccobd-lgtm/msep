@@ -37,17 +37,17 @@ import { NotificationService } from './notification.service';
             <div class="se-card-hover p-4 space-y-3">
               <div class="flex items-start justify-between gap-2">
                 <div>
-                  <span class="text-[10px] font-bold uppercase text-sky-400">{{ c.type }}</span>
+                  <span class="text-[10px] font-bold uppercase text-[#f4dc82]">{{ c.type }}</span>
                   <h3 class="text-base font-bold text-slate-100">{{ c.name }}</h3>
                   <p class="text-xs text-slate-400">{{ c.company || 'Independent' }} · {{ c.specialty }}</p>
                 </div>
-                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded border border-slate-400/20 bg-slate-800 text-slate-300">{{ c.status }}</span>
+                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded border border-[#d4af37]/20 bg-slate-800 text-slate-300">{{ c.status }}</span>
               </div>
               <div class="text-xs text-slate-300 space-y-1">
                 <p class="font-mono"><mat-icon class="!text-xs align-middle mr-1 text-slate-500">call</mat-icon>{{ c.phone }}</p>
                 <p><mat-icon class="!text-xs align-middle mr-1 text-slate-500">location_city</mat-icon>{{ c.assignedProjectName || 'Unassigned' }}</p>
               </div>
-              <div class="grid grid-cols-3 gap-2 rounded-xl bg-[#080f1c] border border-slate-400/10 p-2.5 text-xs">
+              <div class="grid grid-cols-3 gap-2 rounded-xl bg-[#080e1a] border border-[#d4af37]/12 p-2.5 text-xs">
                 <div><p class="text-[10px] text-slate-500">Contract</p><p class="font-mono tabular-nums text-slate-200">৳{{ c.contractAmount | number:'1.0-0' }}</p></div>
                 <div><p class="text-[10px] text-slate-500">Paid</p><p class="font-mono tabular-nums text-emerald-300">৳{{ c.paidAmount | number:'1.0-0' }}</p></div>
                 <div><p class="text-[10px] text-slate-500">Due</p><p class="font-mono tabular-nums text-amber-300">৳{{ Math.max(0, c.contractAmount - c.paidAmount) | number:'1.0-0' }}</p></div>
@@ -66,7 +66,7 @@ import { NotificationService } from './notification.service';
       @if (showForm()) {
         <div class="fixed inset-0 z-[400] bg-slate-950/85 p-4 flex items-center justify-center overflow-y-auto">
           <div class="se-card w-full max-w-xl p-5 space-y-4">
-            <div class="flex justify-between items-center border-b border-slate-400/10 pb-3">
+            <div class="flex justify-between items-center border-b border-[#d4af37]/12 pb-3">
               <h3 class="text-base font-bold text-slate-100">{{ editingId ? 'Edit Contractor' : 'Register Contractor' }}</h3>
               <button type="button" (click)="showForm.set(false)" class="text-slate-400"><mat-icon>close</mat-icon></button>
             </div>

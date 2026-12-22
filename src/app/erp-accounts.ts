@@ -33,21 +33,21 @@ import { A4DocumentPayload } from './document-engine';
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div class="se-card p-4"><p class="text-[11px] text-slate-400 uppercase">Total Income</p><p class="text-xl font-mono font-extrabold text-emerald-300 tabular-nums mt-1">৳{{ data.totalIncome() | number:'1.0-0' }}</p></div>
           <div class="se-card p-4"><p class="text-[11px] text-slate-400 uppercase">Total Expenses</p><p class="text-xl font-mono font-extrabold text-rose-300 tabular-nums mt-1">৳{{ data.totalExpenses() | number:'1.0-0' }}</p></div>
-          <div class="se-card p-4 border-sky-400/25"><p class="text-[11px] text-slate-400 uppercase">Net Balance</p><p class="text-xl font-mono font-extrabold tabular-nums mt-1" [class]="data.netCashflow() >= 0 ? 'text-sky-300' : 'text-rose-300'">৳{{ data.netCashflow() | number:'1.0-0' }}</p></div>
+          <div class="se-card p-4 border-[#d4af37]/25"><p class="text-[11px] text-slate-400 uppercase">Net Balance</p><p class="text-xl font-mono font-extrabold tabular-nums mt-1" [class]="data.netCashflow() >= 0 ? 'text-[#f4dc82]' : 'text-rose-300'">৳{{ data.netCashflow() | number:'1.0-0' }}</p></div>
         </div>
 
         <div class="se-card overflow-x-auto">
           <table class="w-full text-left text-xs min-w-[700px]">
             <thead>
-              <tr class="border-b border-slate-400/15 bg-[#080f1c] text-[11px] uppercase text-slate-400">
+              <tr class="border-b border-[#d4af37]/15 bg-[#080e1a] text-[11px] uppercase text-slate-400">
                 <th class="py-3 px-4">Ref / Date</th><th class="py-3 px-4">Type / Category</th><th class="py-3 px-4">Party / Site</th>
                 <th class="py-3 px-4">Method</th><th class="py-3 px-4 text-right">Amount</th><th class="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               @for (e of data.financeEntries(); track e.id) {
-                <tr class="border-b border-slate-400/10 hover:bg-[#132035]/50">
-                  <td class="py-3 px-4 font-mono"><p class="text-sky-400 font-semibold">{{ e.refNo }}</p><p class="text-[10px] text-slate-500">{{ e.date }}</p></td>
+                <tr class="border-b border-[#d4af37]/12 hover:bg-[#132035]/50">
+                  <td class="py-3 px-4 font-mono"><p class="text-[#f4dc82] font-semibold">{{ e.refNo }}</p><p class="text-[10px] text-slate-500">{{ e.date }}</p></td>
                   <td class="py-3 px-4"><p class="font-semibold text-slate-100 uppercase text-[10px]">{{ e.entryType.replaceAll('_', ' ') }}</p><p class="text-slate-400">{{ e.category }}</p></td>
                   <td class="py-3 px-4"><p class="text-slate-200">{{ e.partyName || '—' }}</p><p class="text-[11px] text-slate-500">{{ e.projectName || 'General' }}</p></td>
                   <td class="py-3 px-4 text-slate-300">{{ e.paymentMethod }}</td>
@@ -72,7 +72,7 @@ import { A4DocumentPayload } from './document-engine';
       @if (showForm()) {
         <div class="fixed inset-0 z-[400] bg-slate-950/85 p-4 flex items-center justify-center overflow-y-auto">
           <div class="se-card w-full max-w-lg p-5 space-y-4">
-            <div class="flex justify-between items-center border-b border-slate-400/10 pb-2">
+            <div class="flex justify-between items-center border-b border-[#d4af37]/12 pb-2">
               <h3 class="text-base font-bold text-slate-100">Post Cashbook Entry</h3>
               <button type="button" (click)="showForm.set(false)" class="text-slate-400"><mat-icon>close</mat-icon></button>
             </div>

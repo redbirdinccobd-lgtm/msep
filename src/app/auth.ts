@@ -15,7 +15,7 @@ import { BrandLogoComponent } from './brand-logo';
         <div class="flex flex-col items-center text-center space-y-3">
           <app-brand-logo [size]="64" [showWordmark]="false" />
           <div>
-            <h1 class="text-xl font-extrabold text-slate-100">SOHEL <span class="text-[#e28fa6]">ENTERPRISE</span></h1>
+            <h1 class="text-xl font-extrabold text-slate-100">SOHEL <span class="text-[#f4dc82]">ENTERPRISE</span></h1>
             <p class="text-xs text-slate-400 mt-1">Restricted Staff &amp; Admin ERP Access</p>
           </div>
         </div>

@@ -123,8 +123,25 @@ app.use((_req, res, next) => {
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ limit: '10mb', extended: true }));
 
+const DEFAULT_ALLOWED_HOSTS = [
+  'localhost',
+  '127.0.0.1',
+  '0.0.0.0',
+  '*.run.app',
+  '*.web.app',
+  '*.firebaseapp.com',
+];
+
+const existingEnvHosts = (process.env['NG_ALLOWED_HOSTS'] || '')
+  .split(',')
+  .map((h) => h.trim())
+  .filter(Boolean);
+
+const mergedAllowedHosts = Array.from(new Set([...DEFAULT_ALLOWED_HOSTS, ...existingEnvHosts]));
+process.env['NG_ALLOWED_HOSTS'] = mergedAllowedHosts.join(',');
+
 const angularApp = new AngularNodeAppEngine({
-  allowedHosts: ['*.run.app', 'localhost', '127.0.0.1', '*.web.app', '*.firebaseapp.com'],
+  allowedHosts: mergedAllowedHosts,
 });
 
 app.get('/api/health', (_req, res) => {

@@ -1,18 +1,49 @@
 import {
   ApplicationConfig,
+  ErrorHandler,
+  Injectable,
   provideBrowserGlobalErrorListeners,
   provideZonelessChangeDetection,
 } from '@angular/core';
-import {provideRouter} from '@angular/router';
-import {provideHttpClient, withFetch} from '@angular/common/http';
+import { provideRouter } from '@angular/router';
+import { provideHttpClient, withFetch } from '@angular/common/http';
 
-import {routes} from './app.routes';
+import { routes } from './app.routes';
+
+const CHUNK_RELOAD_KEY = 'se_chunk_reload_ts';
+
+@Injectable()
+class ChunkRecoveryErrorHandler implements ErrorHandler {
+  handleError(error: unknown): void {
+    const msg = error instanceof Error ? error.message : String(error ?? '');
+    const isChunkError =
+      msg.includes('Failed to fetch dynamically imported module') ||
+      msg.includes('Importing a module script failed') ||
+      msg.includes('ChunkLoadError') ||
+      msg.includes('Loading chunk');
+
+    if (isChunkError && typeof window !== 'undefined') {
+      try {
+        const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || '0');
+        if (Date.now() - last > 15000) {
+          sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+          window.location.reload();
+          return;
+        }
+      } catch {
+        /* ignore storage restrictions */
+      }
+    }
+    console.error(error);
+  }
+}
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZonelessChangeDetection(),
-    provideBrowserGlobalErrorListeners(), 
+    provideBrowserGlobalErrorListeners(),
+    { provide: ErrorHandler, useClass: ChunkRecoveryErrorHandler },
     provideRouter(routes),
-    provideHttpClient(withFetch())
+    provideHttpClient(withFetch()),
   ],
 };

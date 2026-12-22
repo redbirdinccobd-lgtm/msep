@@ -33,7 +33,7 @@
             "outputMode": "server",
             "prerender": false,
             "security": {
-              "allowedHosts": ["*.run.app", "localhost", "127.0.0.1", "*.web.app", "*.firebaseapp.com"]
+              "allowedHosts": ["*.run.app", "localhost", "127.0.0.1", "0.0.0.0", "*.web.app", "*.firebaseapp.com"]
             },
             "assets": [
               {
@@ -73,7 +73,7 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "allowedHosts": ["all"]
+            "allowedHosts": ["localhost", "127.0.0.1", "0.0.0.0", ".run.app", ".web.app", ".firebaseapp.com"]
           },
           "configurations": {
             "production": {

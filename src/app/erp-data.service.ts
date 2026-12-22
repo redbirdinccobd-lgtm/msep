@@ -62,9 +62,9 @@ export interface ErpManagedUser { uid: string; email: string; displayName: strin
 export interface ErpCompanySettings { companyName: string; tagline: string; phone: string; email: string; address: string; defaultVatPercent: number; quotationValidityDays: number; }
 
 export const DEFAULT_SETTINGS: ErpCompanySettings = {
-  companyName: 'SOHEL ENTERPRISE', tagline: 'Smart Plumbing, Sanitary & Engineering Contractors',
-  phone: '+880 1800-000000', email: 'redbird.inc.co.bd@gmail.com',
-  address: 'Rampura Main Road, Hatirjheel, Dhaka-1219, Bangladesh', defaultVatPercent: 5, quotationValidityDays: 15,
+  companyName: 'SOHEL ENTERPRISE', tagline: 'Reliable Plumbing, Built to Last · মেসার্স সোহেল এন্টারপ্রাইজ',
+  phone: '+880 1721-645608', email: 'connect.info@gmail.com',
+  address: 'ফরিদপুর সদর উপজেলা, ফরিদপুর, বাংলাদেশ', defaultVatPercent: 5, quotationValidityDays: 15,
 };
 
 function makeId(prefix: string): string {

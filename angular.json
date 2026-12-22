@@ -32,6 +32,9 @@
             },
             "outputMode": "server",
             "prerender": false,
+            "security": {
+              "allowedHosts": ["*.run.app", "localhost", "127.0.0.1", "*.web.app", "*.firebaseapp.com"]
+            },
             "assets": [
               {
                 "glob": "**/*",

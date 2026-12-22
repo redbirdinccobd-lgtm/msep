@@ -28,6 +28,7 @@ import { ErpDataService } from './erp-data.service';
             <a href="#services" class="hover:text-[#f4dc82] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0">Services</a>
             <a href="#process" class="hover:text-[#f4dc82] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0">Process</a>
             <a href="#testimonials" class="hover:text-[#f4dc82] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0">Reviews</a>
+            <a routerLink="/card" class="hover:text-[#f4dc82] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0">Digital Card</a>
             <a routerLink="/verify" class="hover:text-[#f4dc82] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0">Verify Doc</a>
           </nav>
 
@@ -278,16 +279,29 @@ import { ErpDataService } from './erp-data.service';
 
             <div class="se-card p-5 space-y-3 text-xs text-slate-300">
               <div class="flex items-start gap-3">
+                <mat-icon class="text-[#d4af37] !text-lg shrink-0">person</mat-icon>
+                <div>
+                  <p class="font-bold text-slate-100">মোঃ সোহেল রানা</p>
+                  <p class="text-[11px] text-[#f4dc82]">প্রোপাইটার · Proprietor</p>
+                </div>
+              </div>
+              <div class="flex items-start gap-3">
                 <mat-icon class="text-[#d4af37] !text-lg shrink-0">location_on</mat-icon>
-                <span>Rampura Main Road, Hatirjheel, Dhaka-1219, Bangladesh</span>
+                <span>ফরিদপুর সদর উপজেলা, ফরিদপুর, বাংলাদেশ</span>
               </div>
               <div class="flex items-center gap-3 font-mono">
                 <mat-icon class="text-[#d4af37] !text-lg shrink-0">call</mat-icon>
-                <span>+880 1800-000000</span>
+                <a href="tel:+8801721645608" class="hover:text-[#f4dc82] transition-colors">+880 1721-645608</a>
               </div>
               <div class="flex items-center gap-3">
                 <mat-icon class="text-[#d4af37] !text-lg shrink-0">mail</mat-icon>
-                <span>redbird.inc.co.bd&#64;gmail.com</span>
+                <a href="mailto:connect.info@gmail.com" class="hover:text-[#f4dc82] transition-colors">connect.info&#64;gmail.com</a>
+              </div>
+              <div class="pt-2 border-t border-[#d4af37]/15">
+                <a routerLink="/card" class="w-full se-btn-secondary py-2.5 text-xs">
+                  <mat-icon class="!text-base text-[#f4dc82]">badge</mat-icon>
+                  <span>ডিজিটাল বিজনেস কার্ড ও QR সেভ করুন</span>
+                </a>
               </div>
             </div>
           </div>
@@ -388,10 +402,11 @@ import { ErpDataService } from './erp-data.service';
       <!-- Quiet Footer -->
       <footer class="border-t border-[#d4af37]/15 bg-[#03050a] py-8 px-4 sm:px-6">
         <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
-          <app-brand-logo [size]="32" subtitle="মেসার্স সোহেল এন্টারপ্রাইজ · Dhaka" />
+          <app-brand-logo [size]="32" subtitle="মেসার্স সোহেল এন্টারপ্রাইজ · ফরিদপুর" />
           <div class="flex flex-wrap items-center gap-5">
             <a href="#technology" class="hover:text-[#f4dc82] transition-colors">Technology</a>
             <a href="#services" class="hover:text-[#f4dc82] transition-colors">Services</a>
+            <a routerLink="/card" class="hover:text-[#f4dc82] transition-colors">Digital Card</a>
             <a routerLink="/verify" class="hover:text-[#f4dc82] transition-colors">Verify Document</a>
             <a href="#contact" class="hover:text-[#f4dc82] transition-colors">Contact</a>
           </div>

@@ -90,9 +90,15 @@ interface NavItem {
               <p class="text-xs font-bold text-slate-100 truncate">{{ fb.profile()?.displayName }}</p>
               <p class="text-[10px] text-[#f4dc82] font-semibold">{{ fb.getRoleLabel(fb.currentRole()) }}</p>
             </div>
-            <div class="flex gap-2">
-              <button type="button" (click)="goToPublicSite()" class="flex-1 se-btn-secondary text-[11px] py-2 px-2">Public Site</button>
-              <button type="button" (click)="fb.logout()" class="flex-1 se-btn-danger text-[11px] py-2 px-2">Sign Out</button>
+            <div class="space-y-1.5">
+              <button type="button" (click)="goToCard()" class="w-full se-btn-secondary text-[11px] py-2 px-2">
+                <mat-icon class="!text-sm text-[#f4dc82]">badge</mat-icon>
+                <span>Digital Card</span>
+              </button>
+              <div class="flex gap-2">
+                <button type="button" (click)="goToPublicSite()" class="flex-1 se-btn-secondary text-[11px] py-2 px-2">Public Site</button>
+                <button type="button" (click)="fb.logout()" class="flex-1 se-btn-danger text-[11px] py-2 px-2">Sign Out</button>
+              </div>
             </div>
           </div>
         </aside>
@@ -137,6 +143,10 @@ interface NavItem {
                   <p class="text-xs font-bold text-slate-100 truncate">{{ fb.profile()?.displayName }}</p>
                   <p class="text-[10px] text-[#f4dc82]">{{ fb.getRoleLabel(fb.currentRole()) }}</p>
                 </div>
+                <button type="button" (click)="goToCard()" class="w-full min-h-[42px] se-btn-secondary text-xs py-2">
+                  <mat-icon class="!text-base text-[#f4dc82]">badge</mat-icon>
+                  <span>ডিজিটাল বিজনেস কার্ড</span>
+                </button>
                 <div class="flex gap-2">
                   <button type="button" (click)="goToPublicSite()" class="flex-1 min-h-[44px] se-btn-secondary text-xs py-2">Public Site</button>
                   <button type="button" (click)="fb.logout()" class="flex-1 min-h-[44px] se-btn-danger text-xs py-2">Sign Out</button>
@@ -271,5 +281,10 @@ export class DashboardComponent {
   goToPublicSite() {
     this.drawerOpen.set(false);
     this.router.navigateByUrl('/');
+  }
+
+  goToCard() {
+    this.drawerOpen.set(false);
+    this.router.navigateByUrl('/card');
   }
 }

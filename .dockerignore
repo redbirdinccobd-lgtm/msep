@@ -1,0 +1,9 @@
+node_modules
+dist
+.angular
+.git
+.aistudio
+*.log
+.env
+.env.local
+bun.lock

@@ -154,6 +154,92 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
+function normalizeBdPhone(raw: string): string | null {
+  const bnToEn: Record<string, string> = {
+    '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4',
+    '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9',
+  };
+  const ascii = raw.replace(/[০-৯]/g, (ch) => bnToEn[ch] || ch).replace(/[^\d+]/g, '');
+  const digits = ascii.startsWith('+') ? ascii.slice(1) : ascii;
+  if (/^8801[3-9]\d{8}$/.test(digits)) return digits;
+  if (/^01[3-9]\d{8}$/.test(digits)) return `88${digits}`;
+  if (/^1[3-9]\d{8}$/.test(digits)) return `880${digits}`;
+  return null;
+}
+
+app.post('/api/sms/send', async (req, res) => {
+  const { phone, message } = req.body as { phone?: string; message?: string };
+  if (!phone || typeof phone !== 'string') {
+    res.status(400).json({ ok: false, error: 'গ্রাহকের মোবাইল নম্বর দিন।' });
+    return;
+  }
+  if (!message || typeof message !== 'string' || !message.trim()) {
+    res.status(400).json({ ok: false, error: 'বার্তার লেখা খালি রাখা যাবে না।' });
+    return;
+  }
+  const normalizedPhone = normalizeBdPhone(phone);
+  if (!normalizedPhone) {
+    res.status(400).json({ ok: false, error: 'সঠিক বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।' });
+    return;
+  }
+
+  const smsUrl = (process.env['SMS_API_URL'] || '').trim();
+  const smsKey = (process.env['SMS_API_KEY'] || '').trim();
+  const senderId = (process.env['SMS_SENDER_ID'] || '').trim();
+
+  if (!smsUrl || !smsKey) {
+    res.status(503).json({
+      ok: false,
+      gatewayConfigured: false,
+      normalizedPhone,
+      error: 'সার্ভার এসএমএস গেটওয়ে সেট করা নেই। নিচের "ফোন মেসেজ অ্যাপ" বাটন দিয়ে সরাসরি পাঠিয়ে দিন।',
+    });
+    return;
+  }
+
+  const safeMsg = message.trim().slice(0, 1000);
+  try {
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(smsUrl);
+      if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
+        throw new Error('Invalid protocol');
+      }
+    } catch {
+      res.status(500).json({ ok: false, error: 'সার্ভার SMS_API_URL সঠিক নয়।' });
+      return;
+    }
+
+    const params = new URLSearchParams({
+      api_key: smsKey,
+      number: normalizedPhone,
+      message: safeMsg,
+      type: 'text',
+    });
+    if (senderId) params.set('senderid', senderId);
+
+    const gatewayResp = await fetch(parsedUrl.toString(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: params.toString(),
+    });
+
+    const bodyText = await gatewayResp.text().catch(() => '');
+    if (!gatewayResp.ok) {
+      res.status(502).json({
+        ok: false,
+        error: `এসএমএস গেটওয়ে থেকে ত্রুটি এসেছে (${gatewayResp.status})। ফোন মেসেজ অ্যাপ দিয়ে চেষ্টা করুন।`,
+      });
+      return;
+    }
+    res.json({ ok: true, normalizedPhone, gatewayResponse: bodyText.slice(0, 200) });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'SMS send failed';
+    console.error('SMS Gateway Error:', msg);
+    res.status(502).json({ ok: false, error: 'এসএমএস পাঠানো যায়নি। ফোন মেসেজ অ্যাপ ব্যবহার করুন।' });
+  }
+});
+
 app.post('/api/ai/chat', async (req, res) => {
   if (!process.env['GEMINI_API_KEY']) {
     res.status(503).json({ error: 'GEMINI_API_KEY is not configured on the server. Add it in AI Studio Settings > Secrets or Cloud Run environment variables.' });
@@ -231,6 +317,126 @@ app.post('/api/ai/transcribe', async (req, res) => {
   } catch (err: unknown) {
     const error = err as { status?: number; message?: string };
     res.status(error.status || 500).json({ error: error.message || 'Audio transcription failed' });
+  }
+});
+
+app.post('/api/ai/extract-items', async (req, res) => {
+  if (!process.env['GEMINI_API_KEY']) {
+    res.status(503).json({
+      error: 'GEMINI_API_KEY সেট করা নেই। AI Studio Settings > Secrets-এ কী যোগ করুন।',
+    });
+    return;
+  }
+  const { fileBase64, mimeType } = req.body as { fileBase64?: string; mimeType?: string };
+  if (!fileBase64 || typeof fileBase64 !== 'string' || fileBase64.length < 20) {
+    res.status(400).json({ error: 'ছবি বা ফাইল প্রদান করুন।' });
+    return;
+  }
+  const safeMime = typeof mimeType === 'string' && mimeType.trim() ? mimeType.trim().toLowerCase() : 'image/jpeg';
+  const isPdf = safeMime === 'application/pdf';
+  const cleanBase64 = fileBase64.includes(',') ? fileBase64.split(',')[1] : fileBase64;
+
+  if (cleanBase64.length > 9_000_000) {
+    res.status(413).json({ error: 'ফাইলের আকার অনেক বড়। অনুগ্রহ করে ছোট ছবি বা PDF আপলোড করুন।' });
+    return;
+  }
+
+  const promptText = [
+    'You are an expert OCR and estimation reader for a Bangladeshi plumbing & sanitary contractor (মেসার্স সোহেল এন্টারপ্রাইজ).',
+    'Carefully read the attached image or PDF (which may be HANDWRITTEN in Bengali or English, a phone photo of a notebook list, a printed quotation, or a hardware store slip).',
+    'Extract EVERY plumbing, sanitary, fixture, basin, commode, tap, mixer, shower, pipe, fitting, valve, pump, tank, geyser, tool, or labor work item listed.',
+    'Convert Bengali or English digits cleanly to numbers for qty and unitRate (use 0 if price is not written).',
+    'Provide BOTH pure formal Bengali name (nameBn — কোনো ইংরেজি শব্দ ছাড়া) and clean English name (nameEn) for every item.',
+    'Choose category from: sanitary, taps, pipes, kitchen, pumps, valves, labor, tools.',
+    'Also extract customerName, customerPhone, and document title if visible (otherwise empty strings).',
+  ].join('\n');
+
+  try {
+    const mediaBlock = isPdf
+      ? { type: 'document' as const, data: cleanBase64, mime_type: 'application/pdf' }
+      : { type: 'image' as const, data: cleanBase64, mime_type: safeMime };
+
+    const interaction = await getAi().interactions.create({
+      model: 'gemini-helium',
+      input: [mediaBlock, { type: 'text', text: promptText }],
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            title: { type: 'string' },
+            customerName: { type: 'string' },
+            customerPhone: { type: 'string' },
+            items: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  nameBn: { type: 'string' },
+                  nameEn: { type: 'string' },
+                  category: { type: 'string' },
+                  qty: { type: 'number' },
+                  unitBn: { type: 'string' },
+                  unitEn: { type: 'string' },
+                  unitRate: { type: 'number' },
+                },
+                required: ['nameBn', 'nameEn', 'category', 'qty', 'unitBn', 'unitEn', 'unitRate'],
+              },
+            },
+          },
+          required: ['items'],
+        },
+      },
+      store: false,
+    });
+
+    const raw = (interaction.output_text || '{}').trim();
+    const parsed = JSON.parse(raw) as {
+      title?: string;
+      customerName?: string;
+      customerPhone?: string;
+      items?: {
+        nameBn?: string;
+        nameEn?: string;
+        category?: string;
+        qty?: number;
+        unitBn?: string;
+        unitEn?: string;
+        unitRate?: number;
+      }[];
+    };
+
+    const items = Array.isArray(parsed.items)
+      ? parsed.items
+          .filter((it) => (it.nameBn && it.nameBn.trim()) || (it.nameEn && it.nameEn.trim()))
+          .slice(0, 120)
+          .map((it) => ({
+            nameBn: String(it.nameBn || it.nameEn || '').trim().slice(0, 180),
+            nameEn: String(it.nameEn || it.nameBn || '').trim().slice(0, 180),
+            category: String(it.category || 'pipes').trim().slice(0, 40),
+            qty: Math.max(1, Number(it.qty) || 1),
+            unitBn: String(it.unitBn || 'টি').trim().slice(0, 24),
+            unitEn: String(it.unitEn || 'pcs').trim().slice(0, 24),
+            unitRate: Math.max(0, Number(it.unitRate) || 0),
+          }))
+      : [];
+
+    res.json({
+      title: String(parsed.title || '').slice(0, 160),
+      customerName: String(parsed.customerName || '').slice(0, 120),
+      customerPhone: String(parsed.customerPhone || '').slice(0, 32),
+      items,
+    });
+  } catch (err: unknown) {
+    const error = err as { status?: number; message?: string };
+    const status = error.status === 429 ? 429 : error.status || 500;
+    const message =
+      status === 429
+        ? 'সাময়িকভাবে বেশি রিকোয়েস্ট গেছে (Rate Exceeded)। ৩০ সেকেন্ড পরে আবার স্ক্যান করুন।'
+        : error.message || 'ছবি বা ফাইল থেকে তালিকা পড়া যায়নি।';
+    console.error('Extract Items Error:', error.message || error);
+    res.status(status).json({ error: message });
   }
 });
 

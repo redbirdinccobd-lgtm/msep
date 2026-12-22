@@ -4,7 +4,6 @@ import { MatIconModule } from '@angular/material/icon';
 import * as QRCode from 'qrcode';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
-import { BrandLogoComponent } from './brand-logo';
 import { OfficialDocStatus, OfficialDocType } from './erp-data.service';
 import { NotificationService } from './notification.service';
 import { SmsComposerComponent, SmsComposerPayload } from './sms-composer';
@@ -111,7 +110,7 @@ function numberToWordsBdt(num: number): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-document-engine',
   standalone: true,
-  imports: [CommonModule, MatIconModule, BrandLogoComponent, SmsComposerComponent],
+  imports: [CommonModule, MatIconModule, SmsComposerComponent],
   template: `
     <div class="fixed inset-0 z-[500] bg-black/90 backdrop-blur-sm overflow-y-auto p-3 sm:p-6 flex flex-col items-center">
       <!-- Action Toolbar (Hidden in Print) -->

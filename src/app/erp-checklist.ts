@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, inject, output, signal, computed, P
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import * as XLSX from 'xlsx';
 import { ErpDataService } from './erp-data.service';
 import { FirebaseService } from './firebase.service';
 import { NotificationService } from './notification.service';
@@ -390,8 +389,9 @@ export class ErpChecklistComponent {
     }
   }
 
-  exportExcel() {
+  async exportExcel() {
     try {
+      const XLSX = await import('xlsx');
       const list = this.items();
       const dataRows = list.map((i, idx) => ({
         '#': idx + 1,

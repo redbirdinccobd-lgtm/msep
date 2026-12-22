@@ -2,8 +2,6 @@ import { ChangeDetectionStrategy, Component, inject, input, output, signal, effe
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import * as QRCode from 'qrcode';
-import { jsPDF } from 'jspdf';
-import html2canvas from 'html2canvas';
 import { OfficialDocStatus, OfficialDocType } from './erp-data.service';
 import { NotificationService } from './notification.service';
 import { SmsComposerComponent, SmsComposerPayload } from './sms-composer';
@@ -752,6 +750,8 @@ export class DocumentEngineComponent {
       if ('fonts' in document) {
         await document.fonts.ready;
       }
+      const [{ jsPDF }, html2canvasMod] = await Promise.all([import('jspdf'), import('html2canvas')]);
+      const html2canvas = html2canvasMod.default;
       const canvas = await html2canvas(el, {
         scale: 2.5,
         useCORS: true,

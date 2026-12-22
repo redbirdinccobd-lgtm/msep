@@ -31,7 +31,6 @@
               "entry": "src/server.ts"
             },
             "outputMode": "server",
-            "prerender": false,
             "security": {
               "allowedHosts": ["*.run.app", "localhost", "127.0.0.1", "0.0.0.0", "*.web.app", "*.firebaseapp.com"]
             },
@@ -46,13 +45,22 @@
                 "output": "src/assets/images"
               }
             ],
-            "externalDependencies": ["@google/genai", "ws"],
+            "externalDependencies": ["@google/genai", "ws", "express", "cors"],
             "styles": [
               "src/styles.css"
             ]
           },
           "configurations": {
             "production": {
+              "optimization": {
+                "scripts": false,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": false
+              },
+              "extractLicenses": false,
               "budgets": [
                 {
                   "type": "initial",

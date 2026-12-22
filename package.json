@@ -4,11 +4,11 @@
   "type": "module",
   "scripts": {
     "ng": "ng",
-    "dev": "ng serve --port=3000 --host=0.0.0.0",
-    "build": "ng build",
-    "watch": "ng build --watch --configuration development",
+    "dev": "node --max-old-space-size=896 ./node_modules/@angular/cli/bin/ng.js serve --port=3000 --host=0.0.0.0",
+    "build": "NG_BUILD_MAX_WORKERS=1 node --max-old-space-size=896 ./node_modules/@angular/cli/bin/ng.js build",
+    "watch": "NG_BUILD_MAX_WORKERS=1 node --max-old-space-size=896 ./node_modules/@angular/cli/bin/ng.js build --watch --configuration development",
     "test": "ng test",
-    "lint": "ng lint",
+    "lint": "node --max-old-space-size=768 ./node_modules/@angular/cli/bin/ng.js lint",
     "start": "node dist/server/server.mjs"
   },
   "private": true,

@@ -1,0 +1,6 @@
+{
+  "name": "মেসার্স সোহেল এন্টারপ্রাইজ",
+  "description": "এটি হচ্ছে বিল্ডিং এর যাবতীয় স্যানিটারি কাজ করা এবং মেরামত করা",
+  "requestFramePermissions": ["microphone", "camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,348 @@
+{
+  "entities": {
+    "user": {
+      "title": "User",
+      "description": "Authenticated ERP user profile and assigned RBAC role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "manager", "accountant", "supervisor", "worker", "pending"] },
+        "status": { "type": "string", "enum": ["active", "pending", "disabled"] },
+        "phone": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "status", "createdAt", "updatedAt"]
+    },
+    "admin": {
+      "title": "Admin",
+      "description": "Trusted administrator lookup document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "customer": {
+      "title": "Customer",
+      "description": "Building owner or client record.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" },
+        "company": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "address", "createdBy", "createdAt", "updatedAt"]
+    },
+    "project": {
+      "title": "Project",
+      "description": "Construction site / plumbing project profile.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "code": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "ownerPhone": { "type": "string" },
+        "address": { "type": "string" },
+        "location": { "type": "string" },
+        "startDate": { "type": "string" },
+        "endDate": { "type": "string" },
+        "budget": { "type": "number" },
+        "spentAmount": { "type": "number" },
+        "progressPercent": { "type": "number" },
+        "status": { "type": "string", "enum": ["Planning", "Active", "On Hold", "Completed"] },
+        "plumbingCategories": { "type": "array", "items": { "type": "string" } },
+        "supervisorId": { "type": "string" },
+        "notes": { "type": "string" },
+        "materials": { "type": "array" },
+        "dailyReports": { "type": "array" },
+        "plumbingTasks": { "type": "array" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "location", "status", "budget", "progressPercent", "createdBy", "createdAt", "updatedAt"]
+    },
+    "contractor": {
+      "title": "Contractor",
+      "description": "Contractor or subcontractor profile.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "company": { "type": "string" },
+        "phone": { "type": "string" },
+        "specialty": { "type": "string" },
+        "type": { "type": "string", "enum": ["contractor", "subcontractor"] },
+        "assignedProjectId": { "type": "string" },
+        "contractAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["Active", "Completed", "Inactive"] },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "specialty", "type", "contractAmount", "paidAmount", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "worker": {
+      "title": "Worker",
+      "description": "Field technician / plumber / helper profile.",
+      "type": "object",
+      "properties": {
+        "employeeCode": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "roleTitle": { "type": "string" },
+        "skills": { "type": "string" },
+        "dailyWage": { "type": "number" },
+        "overtimeRate": { "type": "number" },
+        "advanceBalance": { "type": "number" },
+        "pendingSalary": { "type": "number" },
+        "assignedProjectId": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "status": { "type": "string", "enum": ["Active", "Leave", "Inactive"] },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["employeeCode", "name", "phone", "roleTitle", "dailyWage", "overtimeRate", "advanceBalance", "pendingSalary", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "attendance": {
+      "title": "Attendance",
+      "description": "Daily attendance record for a worker at a project site.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string" },
+        "workerId": { "type": "string" },
+        "workerName": { "type": "string" },
+        "projectId": { "type": "string" },
+        "projectName": { "type": "string" },
+        "status": { "type": "string", "enum": ["Present", "Half Day", "Absent", "Leave"] },
+        "overtimeHours": { "type": "number" },
+        "wageCalculated": { "type": "number" },
+        "recordedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["date", "workerId", "workerName", "projectId", "status", "overtimeHours", "wageCalculated", "recordedBy", "createdAt", "updatedAt"]
+    },
+    "supplier": {
+      "title": "Supplier",
+      "description": "Material vendor / supplier record.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "contactPerson": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "categories": { "type": "string" },
+        "balanceDue": { "type": "number" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "balanceDue", "createdBy", "createdAt", "updatedAt"]
+    },
+    "material": {
+      "title": "Material",
+      "description": "Inventory catalog item and live stock count.",
+      "type": "object",
+      "properties": {
+        "sku": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "sizeSpec": { "type": "string" },
+        "unit": { "type": "string" },
+        "stockQty": { "type": "number" },
+        "minThreshold": { "type": "number" },
+        "unitRate": { "type": "number" },
+        "supplierId": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sku", "name", "category", "unit", "stockQty", "minThreshold", "unitRate", "createdBy", "createdAt", "updatedAt"]
+    },
+    "inventoryTransaction": {
+      "title": "InventoryTransaction",
+      "description": "Stock movement ledger (purchase, issue, return, wastage, adjustment).",
+      "type": "object",
+      "properties": {
+        "materialId": { "type": "string" },
+        "materialName": { "type": "string" },
+        "txType": { "type": "string", "enum": ["purchase", "issue_to_project", "return", "wastage", "adjustment"] },
+        "quantityDelta": { "type": "number" },
+        "unitRate": { "type": "number" },
+        "projectId": { "type": "string" },
+        "supplierId": { "type": "string" },
+        "note": { "type": "string" },
+        "recordedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["materialId", "materialName", "txType", "quantityDelta", "recordedBy", "createdAt"]
+    },
+    "quotation": {
+      "title": "Quotation",
+      "description": "Project cost estimation & quotation document with revisions.",
+      "type": "object",
+      "properties": {
+        "refNo": { "type": "string" },
+        "revision": { "type": "number" },
+        "title": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "projectName": { "type": "string" },
+        "projectId": { "type": "string" },
+        "items": { "type": "array" },
+        "laborCharge": { "type": "number" },
+        "transportCharge": { "type": "number" },
+        "additionalExpense": { "type": "number" },
+        "discount": { "type": "number" },
+        "vatPercent": { "type": "number" },
+        "grandTotal": { "type": "number" },
+        "advanceAmount": { "type": "number" },
+        "paymentTerms": { "type": "string" },
+        "validUntil": { "type": "string" },
+        "status": { "type": "string", "enum": ["Draft", "Sent", "Approved", "Rejected", "Revised"] },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["refNo", "revision", "title", "customerName", "grandTotal", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "financeEntry": {
+      "title": "FinanceEntry",
+      "description": "Income, expense, customer/contractor payment, payroll, or advance record.",
+      "type": "object",
+      "properties": {
+        "refNo": { "type": "string" },
+        "entryType": { "type": "string", "enum": ["income", "expense", "customer_payment", "contractor_payment", "worker_payroll", "worker_advance"] },
+        "category": { "type": "string" },
+        "amount": { "type": "number" },
+        "date": { "type": "string" },
+        "projectId": { "type": "string" },
+        "projectName": { "type": "string" },
+        "partyName": { "type": "string" },
+        "paymentMethod": { "type": "string", "enum": ["Cash", "Bank", "bKash", "Nagad", "Check"] },
+        "description": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["refNo", "entryType", "category", "amount", "date", "paymentMethod", "createdBy", "createdAt"]
+    },
+    "officialDocument": {
+      "title": "OfficialDocument",
+      "description": "Issued A4 official document metadata.",
+      "type": "object",
+      "properties": {
+        "refNo": { "type": "string" },
+        "docType": { "type": "string", "enum": ["Quotation", "Invoice", "Payment Receipt", "Work Order", "Worker Attendance Report", "Material Purchase Order", "Project Report", "Completion Certificate"] },
+        "title": { "type": "string" },
+        "partyName": { "type": "string" },
+        "projectName": { "type": "string" },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["Issued", "Approved", "Paid", "Draft", "Revoked"] },
+        "issuedAt": { "type": "string" },
+        "checksum": { "type": "string" },
+        "issuedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["refNo", "docType", "title", "status", "issuedAt", "checksum", "issuedBy", "createdAt"]
+    },
+    "publicDocVerify": {
+      "title": "PublicDocVerify",
+      "description": "Privacy-safe public document authenticity lookup (NO PII, NO financials).",
+      "type": "object",
+      "properties": {
+        "refNo": { "type": "string" },
+        "docType": { "type": "string" },
+        "company": { "type": "string" },
+        "issuedAt": { "type": "string" },
+        "status": { "type": "string", "enum": ["Issued", "Approved", "Paid", "Draft", "Revoked"] },
+        "checksum": { "type": "string" }
+      },
+      "required": ["refNo", "docType", "company", "issuedAt", "status", "checksum"]
+    },
+    "serviceRequest": {
+      "title": "ServiceRequest",
+      "description": "Public contact / plumbing service request submission.",
+      "type": "object",
+      "properties": {
+        "trackingNumber": { "type": "string" },
+        "customerName": { "type": "string" },
+        "mobileNumber": { "type": "string" },
+        "address": { "type": "string" },
+        "requestType": { "type": "string", "enum": ["quote", "issue"] },
+        "serviceCategory": { "type": "string" },
+        "urgency": { "type": "string", "enum": ["normal", "urgent", "emergency"] },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["Pending", "Contacted", "In Progress", "Resolved", "Cancelled"] },
+        "assignedEmployeeName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["trackingNumber", "customerName", "mobileNumber", "address", "requestType", "serviceCategory", "urgency", "description", "status", "createdAt"]
+    },
+    "auditLog": {
+      "title": "AuditLog",
+      "description": "Immutable append-only security and business action audit trail.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "action": { "type": "string" },
+        "module": { "type": "string" },
+        "targetId": { "type": "string" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "actorRole", "action", "module", "summary", "createdAt"]
+    },
+    "companySettings": {
+      "title": "CompanySettings",
+      "description": "Global company branding, contact, and VAT configuration.",
+      "type": "object",
+      "properties": {
+        "companyName": { "type": "string" },
+        "tagline": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" },
+        "defaultVatPercent": { "type": "number" },
+        "quotationValidityDays": { "type": "number" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyName", "defaultVatPercent", "quotationValidityDays", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/user" }, "description": "User profiles and RBAC roles." },
+    "/admins/{uid}": { "schema": { "$ref": "#/entities/admin" }, "description": "Trusted admin lookup records." },
+    "/customers/{customerId}": { "schema": { "$ref": "#/entities/customer" }, "description": "Building owner / client directory." },
+    "/projects/{projectId}": { "schema": { "$ref": "#/entities/project" }, "description": "Construction sites and plumbing categories." },
+    "/contractors/{contractorId}": { "schema": { "$ref": "#/entities/contractor" }, "description": "Contractors and subcontractors." },
+    "/workers/{workerId}": { "schema": { "$ref": "#/entities/worker" }, "description": "Workers, skills, wages, balances." },
+    "/attendance/{attendanceId}": { "schema": { "$ref": "#/entities/attendance" }, "description": "Daily attendance records." },
+    "/suppliers/{supplierId}": { "schema": { "$ref": "#/entities/supplier" }, "description": "Material suppliers." },
+    "/materials/{materialId}": { "schema": { "$ref": "#/entities/material" }, "description": "Inventory catalog." },
+    "/inventoryTransactions/{txId}": { "schema": { "$ref": "#/entities/inventoryTransaction" }, "description": "Inventory movements." },
+    "/quotations/{quotationId}": { "schema": { "$ref": "#/entities/quotation" }, "description": "Quotations and estimates." },
+    "/financeEntries/{entryId}": { "schema": { "$ref": "#/entities/financeEntry" }, "description": "Accounting cashbook, payments, payroll, expenses." },
+    "/documents/{docId}": { "schema": { "$ref": "#/entities/officialDocument" }, "description": "Official A4 document records." },
+    "/publicDocVerify/{refNo}": { "schema": { "$ref": "#/entities/publicDocVerify" }, "description": "Public QR verification metadata (no PII, no financials)." },
+    "/serviceRequests/{requestId}": { "schema": { "$ref": "#/entities/serviceRequest" }, "description": "Public service requests and complaints." },
+    "/auditLogs/{logId}": { "schema": { "$ref": "#/entities/auditLog" }, "description": "Immutable audit log." },
+    "/settings/{settingId}": { "schema": { "$ref": "#/entities/companySettings" }, "description": "Company configuration." }
+  }
+}

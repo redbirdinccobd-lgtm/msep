@@ -1,0 +1,553 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9._-]+$');
+    }
+
+    function isShortString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isRequiredString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isNonNegNumber(val, maxVal) {
+      return (val is int || val is float) && val >= 0 && val <= maxVal;
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        request.auth.token.email == 'redbird.inc.co.bd@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function hasUserDoc() {
+      return isEmailVerified() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function getUserRole() {
+      return hasUserDoc() ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role : 'pending';
+    }
+
+    function isActiveUser() {
+      return isAdmin() || (hasUserDoc() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active');
+    }
+
+    function hasRole(roles) {
+      return isAdmin() || (isActiveUser() && (getUserRole() in roles));
+    }
+
+    function isStaff() {
+      return hasRole(['manager', 'accountant', 'supervisor']);
+    }
+
+    function isValidUserCreate(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'status', 'phone', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.email is string && data.email == request.auth.token.email && data.email.size() <= 160
+        && isRequiredString(data.displayName, 120)
+        && (!('photoURL' in data) || isShortString(data.photoURL, 500))
+        && (!('phone' in data) || isShortString(data.phone, 32))
+        && data.createdAt == request.time
+        && data.updatedAt == request.time
+        && (
+          (isAdmin() && data.role in ['admin', 'manager', 'accountant', 'supervisor', 'worker', 'pending'] && data.status in ['active', 'pending', 'disabled']) ||
+          (data.role == 'pending' && data.status == 'pending')
+        );
+    }
+
+    match /admins/{uid} {
+      allow get: if isAdmin() || (isEmailVerified() && isOwner(uid));
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(uid);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) || hasRole(['manager']);
+      allow list: if isAdmin() || hasRole(['manager']);
+      allow create: if isValidId(userId) && isEmailVerified() && isOwner(userId) && isValidUserCreate(request.resource.data, userId);
+      allow update: if isValidId(userId) && isEmailVerified() && (
+        (
+          isAdmin()
+          && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'status', 'phone', 'createdAt', 'updatedAt'])
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.role in ['admin', 'manager', 'accountant', 'supervisor', 'worker', 'pending']
+          && request.resource.data.status in ['active', 'pending', 'disabled']
+        ) || (
+          isOwner(userId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL', 'phone', 'updatedAt'])
+          && isRequiredString(request.resource.data.displayName, 120)
+          && (!('photoURL' in request.resource.data) || isShortString(request.resource.data.photoURL, 500))
+          && (!('phone' in request.resource.data) || isShortString(request.resource.data.phone, 32))
+          && request.resource.data.updatedAt == request.time
+        )
+      );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['name', 'phone', 'address', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'phone', 'email', 'address', 'company', 'notes', 'createdBy', 'createdAt', 'updatedAt'])
+        && isRequiredString(data.name, 140)
+        && isRequiredString(data.phone, 32)
+        && isRequiredString(data.address, 300)
+        && (!('email' in data) || isShortString(data.email, 160))
+        && (!('company' in data) || isShortString(data.company, 140))
+        && (!('notes' in data) || isShortString(data.notes, 1000))
+        && isRequiredString(data.createdBy, 128);
+    }
+
+    match /customers/{customerId} {
+      allow get, list: if isStaff();
+      allow create: if isValidId(customerId) && hasRole(['manager', 'accountant'])
+        && isValidCustomer(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(customerId) && hasRole(['manager', 'accountant'])
+        && isValidCustomer(request.resource.data)
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(customerId);
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['name', 'location', 'status', 'budget', 'progressPercent', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'name', 'code', 'ownerName', 'ownerPhone', 'address', 'location',
+          'startDate', 'endDate', 'budget', 'spentAmount', 'progressPercent',
+          'status', 'plumbingCategories', 'supervisorId', 'notes',
+          'materials', 'dailyReports', 'plumbingTasks', 'attachments',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isRequiredString(data.name, 160)
+        && isRequiredString(data.location, 240)
+        && (!('code' in data) || isShortString(data.code, 40))
+        && (!('ownerName' in data) || isShortString(data.ownerName, 140))
+        && (!('ownerPhone' in data) || isShortString(data.ownerPhone, 32))
+        && (!('address' in data) || isShortString(data.address, 300))
+        && (!('startDate' in data) || isShortString(data.startDate, 32))
+        && (!('endDate' in data) || isShortString(data.endDate, 32))
+        && isNonNegNumber(data.budget, 1000000000)
+        && (!('spentAmount' in data) || isNonNegNumber(data.spentAmount, 1000000000))
+        && isNonNegNumber(data.progressPercent, 100)
+        && data.status in ['Planning', 'Active', 'On Hold', 'Completed']
+        && (!('plumbingCategories' in data) || (data.plumbingCategories is list && data.plumbingCategories.size() <= 20))
+        && (!('materials' in data) || (data.materials is list && data.materials.size() <= 200))
+        && (!('dailyReports' in data) || (data.dailyReports is list && data.dailyReports.size() <= 200))
+        && (!('plumbingTasks' in data) || (data.plumbingTasks is list && data.plumbingTasks.size() <= 200))
+        && (!('attachments' in data) || (data.attachments is list && data.attachments.size() <= 50))
+        && (!('supervisorId' in data) || isShortString(data.supervisorId, 128))
+        && (!('notes' in data) || isShortString(data.notes, 2000))
+        && isRequiredString(data.createdBy, 128);
+    }
+
+    match /projects/{projectId} {
+      allow get, list: if isStaff() || hasRole(['worker']);
+      allow create: if isValidId(projectId) && hasRole(['manager'])
+        && isValidProject(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(projectId) && hasRole(['manager', 'supervisor'])
+        && isValidProject(request.resource.data)
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(projectId);
+    }
+
+    function isValidContractor(data) {
+      return data.keys().hasAll(['name', 'phone', 'specialty', 'type', 'contractAmount', 'paidAmount', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'company', 'phone', 'specialty', 'type', 'assignedProjectId', 'assignedProjectName', 'contractAmount', 'paidAmount', 'status', 'notes', 'createdBy', 'createdAt', 'updatedAt'])
+        && isRequiredString(data.name, 140)
+        && isRequiredString(data.phone, 32)
+        && isRequiredString(data.specialty, 120)
+        && data.type in ['contractor', 'subcontractor']
+        && (!('company' in data) || isShortString(data.company, 140))
+        && (!('assignedProjectId' in data) || isShortString(data.assignedProjectId, 128))
+        && (!('assignedProjectName' in data) || isShortString(data.assignedProjectName, 160))
+        && (!('notes' in data) || isShortString(data.notes, 1000))
+        && isNonNegNumber(data.contractAmount, 500000000)
+        && isNonNegNumber(data.paidAmount, 500000000)
+        && data.status in ['Active', 'Completed', 'Inactive']
+        && isRequiredString(data.createdBy, 128);
+    }
+
+    match /contractors/{contractorId} {
+      allow get, list: if isStaff();
+      allow create: if isValidId(contractorId) && hasRole(['manager'])
+        && isValidContractor(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(contractorId) && hasRole(['manager', 'accountant'])
+        && isValidContractor(request.resource.data)
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(contractorId);
+    }
+
+    function isValidWorker(data) {
+      return data.keys().hasAll(['employeeCode', 'name', 'phone', 'roleTitle', 'dailyWage', 'overtimeRate', 'advanceBalance', 'pendingSalary', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'employeeCode', 'name', 'phone', 'roleTitle', 'skills', 'dailyWage',
+          'overtimeRate', 'advanceBalance', 'pendingSalary', 'assignedProjectId',
+          'assignedProjectName', 'photoUrl', 'nid', 'joiningDate', 'status',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isRequiredString(data.employeeCode, 40)
+        && isRequiredString(data.name, 140)
+        && isRequiredString(data.phone, 32)
+        && isRequiredString(data.roleTitle, 100)
+        && (!('skills' in data) || isShortString(data.skills, 300))
+        && (!('assignedProjectId' in data) || isShortString(data.assignedProjectId, 128))
+        && (!('assignedProjectName' in data) || isShortString(data.assignedProjectName, 160))
+        && (!('photoUrl' in data) || isShortString(data.photoUrl, 100000))
+        && (!('nid' in data) || isShortString(data.nid, 40))
+        && (!('joiningDate' in data) || isShortString(data.joiningDate, 32))
+        && isNonNegNumber(data.dailyWage, 100000)
+        && isNonNegNumber(data.overtimeRate, 50000)
+        && isNonNegNumber(data.advanceBalance, 10000000)
+        && isNonNegNumber(data.pendingSalary, 10000000)
+        && data.status in ['Active', 'Leave', 'Inactive']
+        && isRequiredString(data.createdBy, 128);
+    }
+
+    match /workers/{workerId} {
+      allow get, list: if isStaff();
+      allow create: if isValidId(workerId) && hasRole(['manager'])
+        && isValidWorker(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(workerId) && hasRole(['manager', 'accountant'])
+        && isValidWorker(request.resource.data)
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(workerId);
+    }
+
+    function isValidAttendance(data) {
+      return data.keys().hasAll(['date', 'workerId', 'workerName', 'projectId', 'status', 'overtimeHours', 'wageCalculated', 'recordedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['date', 'workerId', 'workerName', 'projectId', 'projectName', 'status', 'overtimeHours', 'wageCalculated', 'notes', 'recordedBy', 'createdAt', 'updatedAt'])
+        && isRequiredString(data.date, 20)
+        && isRequiredString(data.workerId, 128)
+        && isRequiredString(data.workerName, 140)
+        && isRequiredString(data.projectId, 128)
+        && (!('projectName' in data) || isShortString(data.projectName, 160))
+        && (!('notes' in data) || isShortString(data.notes, 400))
+        && data.status in ['Present', 'Half Day', 'Absent', 'Leave']
+        && isNonNegNumber(data.overtimeHours, 24)
+        && isNonNegNumber(data.wageCalculated, 100000)
+        && isRequiredString(data.recordedBy, 128);
+    }
+
+    match /attendance/{attendanceId} {
+      allow get, list: if isStaff() || (hasRole(['worker']) && resource.data.workerId == request.auth.uid);
+      allow create: if isValidId(attendanceId) && hasRole(['manager', 'supervisor'])
+        && isValidAttendance(request.resource.data)
+        && request.resource.data.recordedBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(attendanceId) && hasRole(['manager', 'supervisor'])
+        && isValidAttendance(request.resource.data)
+        && request.resource.data.recordedBy == resource.data.recordedBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(attendanceId);
+    }
+
+    function isValidSupplier(data) {
+      return data.keys().hasAll(['name', 'phone', 'balanceDue', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'contactPerson', 'phone', 'address', 'categories', 'balanceDue', 'createdBy', 'createdAt', 'updatedAt'])
+        && isRequiredString(data.name, 140)
+        && isRequiredString(data.phone, 32)
+        && (!('contactPerson' in data) || isShortString(data.contactPerson, 120))
+        && (!('address' in data) || isShortString(data.address, 260))
+        && (!('categories' in data) || isShortString(data.categories, 240))
+        && isNonNegNumber(data.balanceDue, 500000000)
+        && isRequiredString(data.createdBy, 128);
+    }
+
+    match /suppliers/{supplierId} {
+      allow get, list: if isStaff();
+      allow create: if isValidId(supplierId) && hasRole(['manager', 'accountant'])
+        && isValidSupplier(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(supplierId) && hasRole(['manager', 'accountant'])
+        && isValidSupplier(request.resource.data)
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(supplierId);
+    }
+
+    function isValidMaterial(data) {
+      return data.keys().hasAll(['sku', 'name', 'category', 'unit', 'stockQty', 'minThreshold', 'unitRate', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['sku', 'name', 'category', 'sizeSpec', 'unit', 'stockQty', 'minThreshold', 'unitRate', 'supplierId', 'supplierName', 'createdBy', 'createdAt', 'updatedAt'])
+        && isRequiredString(data.sku, 40)
+        && isRequiredString(data.name, 180)
+        && isRequiredString(data.category, 100)
+        && (!('sizeSpec' in data) || isShortString(data.sizeSpec, 80))
+        && isRequiredString(data.unit, 32)
+        && isNonNegNumber(data.stockQty, 10000000)
+        && isNonNegNumber(data.minThreshold, 1000000)
+        && isNonNegNumber(data.unitRate, 50000000)
+        && (!('supplierId' in data) || isShortString(data.supplierId, 128))
+        && (!('supplierName' in data) || isShortString(data.supplierName, 140))
+        && isRequiredString(data.createdBy, 128);
+    }
+
+    match /materials/{materialId} {
+      allow get, list: if isStaff() || hasRole(['worker']);
+      allow create: if isValidId(materialId) && hasRole(['manager', 'supervisor'])
+        && isValidMaterial(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(materialId) && hasRole(['manager', 'supervisor'])
+        && isValidMaterial(request.resource.data)
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(materialId);
+    }
+
+    function isValidInventoryTx(data) {
+      return data.keys().hasAll(['materialId', 'materialName', 'txType', 'quantityDelta', 'recordedBy', 'createdAt'])
+        && data.keys().hasOnly(['materialId', 'materialName', 'txType', 'quantityDelta', 'unitRate', 'projectId', 'projectName', 'supplierId', 'note', 'recordedBy', 'createdAt'])
+        && isRequiredString(data.materialId, 128)
+        && isRequiredString(data.materialName, 180)
+        && data.txType in ['purchase', 'issue_to_project', 'return', 'wastage', 'adjustment']
+        && (data.quantityDelta is int || data.quantityDelta is float)
+        && data.quantityDelta >= -1000000 && data.quantityDelta <= 1000000
+        && (!('unitRate' in data) || isNonNegNumber(data.unitRate, 50000000))
+        && (!('projectId' in data) || isShortString(data.projectId, 128))
+        && (!('projectName' in data) || isShortString(data.projectName, 160))
+        && (!('supplierId' in data) || isShortString(data.supplierId, 128))
+        && (!('note' in data) || isShortString(data.note, 400))
+        && data.recordedBy == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    match /inventoryTransactions/{txId} {
+      allow get, list: if isStaff();
+      allow create: if isValidId(txId) && hasRole(['manager', 'supervisor']) && isValidInventoryTx(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    function isValidQuotation(data) {
+      return data.keys().hasAll(['refNo', 'revision', 'title', 'customerName', 'grandTotal', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'refNo', 'revision', 'title', 'customerName', 'customerPhone', 'customerAddress',
+          'projectId', 'projectName', 'items', 'laborCharge', 'transportCharge',
+          'additionalExpense', 'discount', 'vatPercent', 'grandTotal', 'advanceAmount',
+          'paymentTerms', 'validUntil', 'status', 'notes', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isRequiredString(data.refNo, 60)
+        && isNonNegNumber(data.revision, 1000)
+        && isRequiredString(data.title, 200)
+        && isRequiredString(data.customerName, 140)
+        && (!('customerPhone' in data) || isShortString(data.customerPhone, 32))
+        && (!('customerAddress' in data) || isShortString(data.customerAddress, 300))
+        && (!('projectId' in data) || isShortString(data.projectId, 128))
+        && (!('projectName' in data) || isShortString(data.projectName, 160))
+        && (!('items' in data) || (data.items is list && data.items.size() <= 150))
+        && (!('laborCharge' in data) || isNonNegNumber(data.laborCharge, 500000000))
+        && (!('transportCharge' in data) || isNonNegNumber(data.transportCharge, 50000000))
+        && (!('additionalExpense' in data) || isNonNegNumber(data.additionalExpense, 50000000))
+        && (!('discount' in data) || isNonNegNumber(data.discount, 500000000))
+        && (!('vatPercent' in data) || isNonNegNumber(data.vatPercent, 100))
+        && isNonNegNumber(data.grandTotal, 1000000000)
+        && (!('advanceAmount' in data) || isNonNegNumber(data.advanceAmount, 1000000000))
+        && (!('paymentTerms' in data) || isShortString(data.paymentTerms, 1000))
+        && (!('validUntil' in data) || isShortString(data.validUntil, 32))
+        && (!('notes' in data) || isShortString(data.notes, 1500))
+        && data.status in ['Draft', 'Sent', 'Approved', 'Rejected', 'Revised']
+        && isRequiredString(data.createdBy, 128);
+    }
+
+    match /quotations/{quotationId} {
+      allow get, list: if isStaff();
+      allow create: if isValidId(quotationId) && hasRole(['manager', 'accountant'])
+        && isValidQuotation(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(quotationId) && hasRole(['manager', 'accountant'])
+        && isValidQuotation(request.resource.data)
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(quotationId);
+    }
+
+    function isValidFinanceEntry(data) {
+      return data.keys().hasAll(['refNo', 'entryType', 'category', 'amount', 'date', 'paymentMethod', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly([
+          'refNo', 'entryType', 'category', 'amount', 'date', 'projectId', 'projectName',
+          'partyName', 'paymentMethod', 'description', 'createdBy', 'createdAt'
+        ])
+        && isRequiredString(data.refNo, 60)
+        && data.entryType in ['income', 'expense', 'customer_payment', 'contractor_payment', 'worker_payroll', 'worker_advance']
+        && isRequiredString(data.category, 100)
+        && isNonNegNumber(data.amount, 1000000000)
+        && isRequiredString(data.date, 32)
+        && (!('projectId' in data) || isShortString(data.projectId, 128))
+        && (!('projectName' in data) || isShortString(data.projectName, 160))
+        && (!('partyName' in data) || isShortString(data.partyName, 160))
+        && data.paymentMethod in ['Cash', 'Bank', 'bKash', 'Nagad', 'Check']
+        && (!('description' in data) || isShortString(data.description, 1000))
+        && data.createdBy == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    match /financeEntries/{entryId} {
+      allow get, list: if hasRole(['manager', 'accountant']);
+      allow create: if isValidId(entryId) && hasRole(['accountant']) && isValidFinanceEntry(request.resource.data);
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(entryId);
+    }
+
+    function isValidOfficialDoc(data) {
+      return data.keys().hasAll(['refNo', 'docType', 'title', 'status', 'issuedAt', 'checksum', 'issuedBy', 'createdAt'])
+        && data.keys().hasOnly(['refNo', 'docType', 'title', 'partyName', 'projectName', 'amount', 'status', 'issuedAt', 'checksum', 'issuedBy', 'createdAt'])
+        && isRequiredString(data.refNo, 60)
+        && data.docType in ['Quotation', 'Invoice', 'Payment Receipt', 'Work Order', 'Worker Attendance Report', 'Material Purchase Order', 'Project Report', 'Completion Certificate']
+        && isRequiredString(data.title, 200)
+        && (!('partyName' in data) || isShortString(data.partyName, 160))
+        && (!('projectName' in data) || isShortString(data.projectName, 160))
+        && (!('amount' in data) || isNonNegNumber(data.amount, 1000000000))
+        && data.status in ['Issued', 'Approved', 'Paid', 'Draft', 'Revoked']
+        && isRequiredString(data.issuedAt, 40)
+        && isRequiredString(data.checksum, 128)
+        && data.issuedBy == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    match /documents/{docId} {
+      allow get, list: if isStaff();
+      allow create: if isValidId(docId) && hasRole(['manager', 'accountant']) && isValidOfficialDoc(request.resource.data);
+      allow update: if isValidId(docId) && isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['Issued', 'Approved', 'Paid', 'Draft', 'Revoked'];
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    function isValidPublicVerify(data, refNo) {
+      return data.keys().hasAll(['refNo', 'docType', 'company', 'issuedAt', 'status', 'checksum'])
+        && data.keys().hasOnly(['refNo', 'docType', 'company', 'issuedAt', 'status', 'checksum'])
+        && data.refNo == refNo
+        && isRequiredString(data.docType, 80)
+        && data.company == 'SOHEL ENTERPRISE'
+        && isRequiredString(data.issuedAt, 40)
+        && data.status in ['Issued', 'Approved', 'Paid', 'Draft', 'Revoked']
+        && isRequiredString(data.checksum, 128);
+    }
+
+    match /publicDocVerify/{refNo} {
+      allow get: if isValidId(refNo);
+      allow list: if false;
+      allow create: if isValidId(refNo) && hasRole(['manager', 'accountant']) && isValidPublicVerify(request.resource.data, refNo);
+      allow update: if isValidId(refNo) && isAdmin() && isValidPublicVerify(request.resource.data, refNo);
+      allow delete: if isAdmin() && isValidId(refNo);
+    }
+
+    function isValidServiceRequestCreate(data) {
+      return data.keys().hasAll(['trackingNumber', 'customerName', 'mobileNumber', 'address', 'requestType', 'serviceCategory', 'urgency', 'description', 'status', 'createdAt'])
+        && data.keys().hasOnly(['trackingNumber', 'customerName', 'mobileNumber', 'address', 'requestType', 'serviceCategory', 'urgency', 'expectedDate', 'description', 'status', 'assignedEmployeeName', 'createdAt'])
+        && isRequiredString(data.trackingNumber, 40)
+        && isRequiredString(data.customerName, 120)
+        && isRequiredString(data.mobileNumber, 24)
+        && isRequiredString(data.address, 300)
+        && data.requestType in ['quote', 'issue']
+        && isRequiredString(data.serviceCategory, 100)
+        && data.urgency in ['normal', 'urgent', 'emergency']
+        && (!('expectedDate' in data) || isShortString(data.expectedDate, 32))
+        && isRequiredString(data.description, 1500)
+        && data.status == 'Pending'
+        && data.createdAt == request.time;
+    }
+
+    match /serviceRequests/{requestId} {
+      allow get, list: if hasRole(['manager', 'supervisor']);
+      allow create: if isValidId(requestId) && isValidServiceRequestCreate(request.resource.data);
+      allow update: if isValidId(requestId) && hasRole(['manager', 'supervisor'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'assignedEmployeeName'])
+        && request.resource.data.status in ['Pending', 'Contacted', 'In Progress', 'Resolved', 'Cancelled']
+        && (!('assignedEmployeeName' in request.resource.data) || isShortString(request.resource.data.assignedEmployeeName, 120));
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorEmail', 'actorRole', 'action', 'module', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['actorUid', 'actorEmail', 'actorRole', 'action', 'module', 'targetId', 'summary', 'createdAt'])
+        && data.actorUid == request.auth.uid
+        && isRequiredString(data.actorEmail, 160)
+        && isRequiredString(data.actorRole, 40)
+        && isRequiredString(data.action, 80)
+        && isRequiredString(data.module, 80)
+        && (!('targetId' in data) || isShortString(data.targetId, 128))
+        && isRequiredString(data.summary, 500)
+        && data.createdAt == request.time;
+    }
+
+    match /auditLogs/{logId} {
+      allow get, list: if hasRole(['manager']);
+      allow create: if isValidId(logId) && isStaff() && isValidAuditLog(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll(['companyName', 'defaultVatPercent', 'quotationValidityDays', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['companyName', 'tagline', 'phone', 'email', 'address', 'defaultVatPercent', 'quotationValidityDays', 'updatedBy', 'updatedAt'])
+        && isRequiredString(data.companyName, 140)
+        && (!('tagline' in data) || isShortString(data.tagline, 240))
+        && (!('phone' in data) || isShortString(data.phone, 40))
+        && (!('email' in data) || isShortString(data.email, 160))
+        && (!('address' in data) || isShortString(data.address, 300))
+        && isNonNegNumber(data.defaultVatPercent, 100)
+        && isNonNegNumber(data.quotationValidityDays, 365)
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt == request.time;
+    }
+
+    match /settings/{settingId} {
+      allow get: if isStaff() || hasRole(['worker']);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(settingId) && isValidSettings(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

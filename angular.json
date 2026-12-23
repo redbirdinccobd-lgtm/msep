@@ -55,7 +55,7 @@
               "optimization": {
                 "scripts": false,
                 "styles": {
-                  "minify": true,
+                  "minify": false,
                   "inlineCritical": false
                 },
                 "fonts": false
@@ -78,7 +78,7 @@
             "development": {
               "optimization": false,
               "extractLicenses": false,
-              "sourceMap": true
+              "sourceMap": false
             }
           },
           "defaultConfiguration": "production"
@@ -86,6 +86,8 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
+            "hmr": false,
+            "liveReload": false,
             "allowedHosts": ["localhost", "127.0.0.1", "0.0.0.0", ".run.app", ".web.app", ".firebaseapp.com"]
           },
           "configurations": {

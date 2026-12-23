@@ -154,11 +154,11 @@ service cloud.firestore {
         && (!('spentAmount' in data) || isNonNegNumber(data.spentAmount, 1000000000))
         && isNonNegNumber(data.progressPercent, 100)
         && data.status in ['Planning', 'Active', 'On Hold', 'Completed']
-        && (!('plumbingCategories' in data) || (data.plumbingCategories is list && data.plumbingCategories.size() <= 20))
-        && (!('materials' in data) || (data.materials is list && data.materials.size() <= 200))
-        && (!('dailyReports' in data) || (data.dailyReports is list && data.dailyReports.size() <= 200))
-        && (!('plumbingTasks' in data) || (data.plumbingTasks is list && data.plumbingTasks.size() <= 200))
-        && (!('attachments' in data) || (data.attachments is list && data.attachments.size() <= 50))
+        && (!('plumbingCategories' in data) || (data.plumbingCategories is list && data.plumbingCategories.size() <= 20 && (data.plumbingCategories.size() == 0 || data.plumbingCategories[0] is string)))
+        && (!('materials' in data) || (data.materials is list && data.materials.size() <= 200 && (data.materials.size() == 0 || data.materials[0] is map)))
+        && (!('dailyReports' in data) || (data.dailyReports is list && data.dailyReports.size() <= 200 && (data.dailyReports.size() == 0 || data.dailyReports[0] is map)))
+        && (!('plumbingTasks' in data) || (data.plumbingTasks is list && data.plumbingTasks.size() <= 200 && (data.plumbingTasks.size() == 0 || data.plumbingTasks[0] is map)))
+        && (!('attachments' in data) || (data.attachments is list && data.attachments.size() <= 50 && (data.attachments.size() == 0 || data.attachments[0] is map)))
         && (!('supervisorId' in data) || isShortString(data.supervisorId, 128))
         && (!('notes' in data) || isShortString(data.notes, 2000))
         && isRequiredString(data.createdBy, 128);
@@ -448,16 +448,20 @@ service cloud.firestore {
         && data.status in ['Issued', 'Approved', 'Paid', 'Draft', 'Revoked']
         && isRequiredString(data.issuedAt, 40)
         && isRequiredString(data.checksum, 128)
-        && data.issuedBy == request.auth.uid
-        && data.createdAt == request.time;
+        && isRequiredString(data.issuedBy, 128);
     }
 
     match /documents/{docId} {
       allow get, list: if isStaff();
-      allow create: if isValidId(docId) && hasRole(['manager', 'accountant']) && isValidOfficialDoc(request.resource.data);
+      allow create: if isValidId(docId) && hasRole(['manager', 'accountant'])
+        && isValidOfficialDoc(request.resource.data)
+        && request.resource.data.issuedBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
       allow update: if isValidId(docId) && isAdmin()
+        && isValidOfficialDoc(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-        && request.resource.data.status in ['Issued', 'Approved', 'Paid', 'Draft', 'Revoked'];
+        && request.resource.data.issuedBy == resource.data.issuedBy
+        && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if isAdmin() && isValidId(docId);
     }
 
@@ -480,7 +484,7 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(refNo);
     }
 
-    function isValidServiceRequestCreate(data) {
+    function isValidServiceRequest(data) {
       return data.keys().hasAll(['trackingNumber', 'customerName', 'mobileNumber', 'address', 'requestType', 'serviceCategory', 'urgency', 'description', 'status', 'createdAt'])
         && data.keys().hasOnly(['trackingNumber', 'customerName', 'mobileNumber', 'address', 'requestType', 'serviceCategory', 'urgency', 'expectedDate', 'description', 'status', 'assignedEmployeeName', 'createdAt'])
         && isRequiredString(data.trackingNumber, 40)
@@ -492,17 +496,20 @@ service cloud.firestore {
         && data.urgency in ['normal', 'urgent', 'emergency']
         && (!('expectedDate' in data) || isShortString(data.expectedDate, 32))
         && isRequiredString(data.description, 1500)
-        && data.status == 'Pending'
-        && data.createdAt == request.time;
+        && data.status in ['Pending', 'Contacted', 'In Progress', 'Resolved', 'Cancelled']
+        && (!('assignedEmployeeName' in data) || isShortString(data.assignedEmployeeName, 120));
     }
 
     match /serviceRequests/{requestId} {
       allow get, list: if hasRole(['manager', 'supervisor']);
-      allow create: if isValidId(requestId) && isValidServiceRequestCreate(request.resource.data);
+      allow create: if isValidId(requestId)
+        && isValidServiceRequest(request.resource.data)
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.createdAt == request.time;
       allow update: if isValidId(requestId) && hasRole(['manager', 'supervisor'])
+        && isValidServiceRequest(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'assignedEmployeeName'])
-        && request.resource.data.status in ['Pending', 'Contacted', 'In Progress', 'Resolved', 'Cancelled']
-        && (!('assignedEmployeeName' in request.resource.data) || isShortString(request.resource.data.assignedEmployeeName, 120));
+        && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if isAdmin() && isValidId(requestId);
     }
 
@@ -556,7 +563,11 @@ service cloud.firestore {
         && isNonNegNumber(data.outputVolume, 1.5)
         && (data.playbackSpeed is int || data.playbackSpeed is float) && data.playbackSpeed >= 0.8 && data.playbackSpeed <= 1.3
         && (!('audioOutputDeviceId' in data) || isShortString(data.audioOutputDeviceId, 200))
-        && (!('quickPrompts' in data) || (data.quickPrompts is list && data.quickPrompts.size() <= 20))
+        && (!('autoSpeakTextReplies' in data) || data.autoSpeakTextReplies is bool)
+        && (!('echoCancellation' in data) || data.echoCancellation is bool)
+        && (!('noiseSuppression' in data) || data.noiseSuppression is bool)
+        && (!('autoGainControl' in data) || data.autoGainControl is bool)
+        && (!('quickPrompts' in data) || (data.quickPrompts is list && data.quickPrompts.size() <= 20 && (data.quickPrompts.size() == 0 || data.quickPrompts[0] is map)))
         && data.updatedBy == request.auth.uid
         && data.updatedAt == request.time;
     }

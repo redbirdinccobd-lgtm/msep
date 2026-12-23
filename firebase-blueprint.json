@@ -68,6 +68,7 @@
         "materials": { "type": "array" },
         "dailyReports": { "type": "array" },
         "plumbingTasks": { "type": "array" },
+        "attachments": { "type": "array" },
         "createdBy": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -109,7 +110,10 @@
         "advanceBalance": { "type": "number" },
         "pendingSalary": { "type": "number" },
         "assignedProjectId": { "type": "string" },
+        "assignedProjectName": { "type": "string" },
         "photoUrl": { "type": "string" },
+        "nid": { "type": "string" },
+        "joiningDate": { "type": "string" },
         "status": { "type": "string", "enum": ["Active", "Leave", "Inactive"] },
         "createdBy": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -324,6 +328,31 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["companyName", "defaultVatPercent", "quotationValidityDays", "updatedBy", "updatedAt"]
+    },
+    "voiceAssistantSettings": {
+      "title": "VoiceAssistantSettings",
+      "description": "Cloud-synced Haider AI live voice assistant configuration.",
+      "type": "object",
+      "properties": {
+        "assistantName": { "type": "string" },
+        "voiceName": { "type": "string", "enum": ["Kore", "Zephyr", "Puck", "Charon", "Fenrir"] },
+        "language": { "type": "string", "enum": ["bn", "en"] },
+        "tone": { "type": "string", "enum": ["concise", "friendly", "technical"] },
+        "maxLength": { "type": "string", "enum": ["brief", "balanced", "detailed"] },
+        "greetingMessage": { "type": "string" },
+        "customSystemPrompt": { "type": "string" },
+        "outputVolume": { "type": "number" },
+        "playbackSpeed": { "type": "number" },
+        "autoSpeakTextReplies": { "type": "boolean" },
+        "echoCancellation": { "type": "boolean" },
+        "noiseSuppression": { "type": "boolean" },
+        "autoGainControl": { "type": "boolean" },
+        "audioOutputDeviceId": { "type": "string" },
+        "quickPrompts": { "type": "array" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["assistantName", "voiceName", "language", "tone", "maxLength", "outputVolume", "playbackSpeed", "updatedBy", "updatedAt"]
     }
   },
   "firestore": {
@@ -343,6 +372,6 @@
     "/publicDocVerify/{refNo}": { "schema": { "$ref": "#/entities/publicDocVerify" }, "description": "Public QR verification metadata (no PII, no financials)." },
     "/serviceRequests/{requestId}": { "schema": { "$ref": "#/entities/serviceRequest" }, "description": "Public service requests and complaints." },
     "/auditLogs/{logId}": { "schema": { "$ref": "#/entities/auditLog" }, "description": "Immutable audit log." },
-    "/settings/{settingId}": { "schema": { "$ref": "#/entities/companySettings" }, "description": "Company configuration." }
+    "/settings/{settingId}": { "schema": { "$ref": "#/entities/companySettings" }, "description": "Company configuration (company and voiceAssistant docs)." }
   }
 }

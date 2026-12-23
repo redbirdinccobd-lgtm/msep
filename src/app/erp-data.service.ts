@@ -1,5 +1,5 @@
 import { Injectable, inject, signal, computed, effect } from '@angular/core';
-import { collection, doc, getDocs, getDoc, setDoc, updateDoc, deleteDoc, query, orderBy, limit, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, getDocs, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, query, orderBy, limit, serverTimestamp } from 'firebase/firestore';
 import { FirebaseService, OperationType, ErpRole, UserStatus } from './firebase.service';
 
 export const PLUMBING_CATEGORIES = [
@@ -324,43 +324,173 @@ export class ErpDataService {
     const absQty = Math.abs(Number(input.quantity) || 0);
     if (absQty <= 0) throw new Error('Quantity must be > 0');
     const delta = (input.txType === 'issue_to_project' || input.txType === 'wastage') ? -absQty : absQty;
-    await setDoc(doc(db, 'inventoryTransactions', makeId('ITX')), { materialId: input.material.id, materialName: input.material.name.slice(0, 180), txType: input.txType, quantityDelta: delta, unitRate: input.material.unitRate, projectId: input.projectId || '', projectName: input.projectName || '', supplierId: input.material.supplierId || '', note: (input.note || '').slice(0, 400), recordedBy: uid, createdAt: serverTimestamp() });
-    await updateDoc(doc(db, 'materials', input.material.id), { stockQty: Math.max(0, input.material.stockQty + delta), updatedAt: serverTimestamp() });
-    await this.writeAudit('STOCK_TX', 'materials', input.material.id, `${input.txType}: ${delta} ${input.material.unit}`); await this.refreshAll();
+    const txId = makeId('ITX');
+    try {
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'inventoryTransactions', txId), {
+        materialId: input.material.id,
+        materialName: input.material.name.slice(0, 180),
+        txType: input.txType,
+        quantityDelta: delta,
+        unitRate: input.material.unitRate,
+        projectId: input.projectId || '',
+        projectName: (input.projectName || '').slice(0, 160),
+        supplierId: input.material.supplierId || '',
+        note: (input.note || '').slice(0, 400),
+        recordedBy: uid,
+        createdAt: serverTimestamp(),
+      });
+      batch.update(doc(db, 'materials', input.material.id), {
+        stockQty: Math.max(0, input.material.stockQty + delta),
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+    } catch (err) {
+      this.fb.handleFirestoreError(err, OperationType.WRITE, `inventoryTransactions/${txId}`);
+    }
+    await this.writeAudit('STOCK_TX', 'materials', input.material.id, `${input.txType}: ${delta} ${input.material.unit}`);
+    await this.refreshAll();
   }
 
-  async deleteMaterial(id: string) { if (!this.fb.db) return; await deleteDoc(doc(this.fb.db, 'materials', id)); await this.writeAudit('DELETE', 'materials', id, id); await this.refreshAll(); }
+  async deleteMaterial(id: string) {
+    if (!this.fb.db) return;
+    try { await deleteDoc(doc(this.fb.db, 'materials', id)); }
+    catch (err) { this.fb.handleFirestoreError(err, OperationType.DELETE, `materials/${id}`); }
+    await this.writeAudit('DELETE', 'materials', id, id);
+    await this.refreshAll();
+  }
+
+  async batchIssueMaterials(entries: { material: ErpMaterial; quantity: number; projectId?: string; projectName?: string; note?: string }[]) {
+    const db = this.fb.db, uid = this.fb.profile()?.uid;
+    if (!db || !uid) throw new Error('Not signed in');
+    const validEntries = entries.filter((e) => Number(e.quantity) > 0);
+    if (validEntries.length === 0) return;
+    const batch = writeBatch(db);
+    const runningStock = new Map<string, number>();
+    for (const entry of validEntries) {
+      const qty = Math.abs(Number(entry.quantity) || 0);
+      const prevStock = runningStock.has(entry.material.id)
+        ? (runningStock.get(entry.material.id) as number)
+        : entry.material.stockQty;
+      const nextStock = Math.max(0, prevStock - qty);
+      runningStock.set(entry.material.id, nextStock);
+
+      batch.set(doc(db, 'inventoryTransactions', makeId('ITX')), {
+        materialId: entry.material.id,
+        materialName: entry.material.name.slice(0, 180),
+        txType: 'issue_to_project',
+        quantityDelta: -qty,
+        unitRate: entry.material.unitRate,
+        projectId: entry.projectId || '',
+        projectName: (entry.projectName || '').slice(0, 160),
+        supplierId: entry.material.supplierId || '',
+        note: (entry.note || 'Issued from Finishing Materials Checklist').slice(0, 400),
+        recordedBy: uid,
+        createdAt: serverTimestamp(),
+      });
+      batch.update(doc(db, 'materials', entry.material.id), {
+        stockQty: nextStock,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    try { await batch.commit(); }
+    catch (err) { this.fb.handleFirestoreError(err, OperationType.WRITE, 'inventoryTransactions'); }
+    await this.writeAudit('STOCK_BATCH_ISSUE', 'materials', validEntries[0].material.id, `Issued ${validEntries.length} items from checklist`);
+    await this.refreshAll();
+  }
+
+  async batchSeedMaterials(items: { sku: string; name: string; category: string; sizeSpec?: string; unit: string; stockQty: number; minThreshold: number; unitRate: number }[]): Promise<number> {
+    const db = this.fb.db, uid = this.fb.profile()?.uid;
+    if (!db || !uid || items.length === 0) return 0;
+    const batch = writeBatch(db);
+    for (const m of items.slice(0, 100)) {
+      const id = makeId('MAT');
+      batch.set(doc(db, 'materials', id), {
+        sku: (m.sku || `SE-${Date.now().toString().slice(-4)}`).slice(0, 40),
+        name: m.name.trim().slice(0, 180),
+        category: m.category.trim().slice(0, 100),
+        sizeSpec: (m.sizeSpec || '').slice(0, 80),
+        unit: m.unit.trim().slice(0, 32),
+        stockQty: Math.max(0, Number(m.stockQty) || 0),
+        minThreshold: Math.max(0, Number(m.minThreshold) || 0),
+        unitRate: Math.max(0, Number(m.unitRate) || 0),
+        supplierId: '',
+        supplierName: '',
+        createdBy: uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    try { await batch.commit(); }
+    catch (err) { this.fb.handleFirestoreError(err, OperationType.WRITE, 'materials'); }
+    await this.writeAudit('SEED_MATERIALS', 'materials', 'batch', `Synced ${items.length} checklist items to inventory`);
+    await this.refreshAll();
+    return items.length;
+  }
 
   async saveQuotation(q: Omit<ErpQuotation, 'id' | 'createdBy'> & { id?: string }): Promise<string> {
     const db = this.fb.db, uid = this.fb.profile()?.uid;
     if (!db || !uid) throw new Error('Not signed in');
     const id = q.id || makeId('QUO'), totals = calculateQuotationTotals(q);
     const payload = { refNo: (q.refNo || `SE-Q-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`).slice(0, 60), revision: Math.max(1, Number(q.revision) || 1), title: q.title.trim().slice(0, 200), customerName: q.customerName.trim().slice(0, 140), customerPhone: (q.customerPhone || '').slice(0, 32), customerAddress: (q.customerAddress || '').slice(0, 300), projectId: q.projectId || '', projectName: (q.projectName || '').slice(0, 160), items: (q.items || []).slice(0, 150), laborCharge: Math.max(0, Number(q.laborCharge) || 0), transportCharge: Math.max(0, Number(q.transportCharge) || 0), additionalExpense: Math.max(0, Number(q.additionalExpense) || 0), discount: totals.discount, vatPercent: Math.max(0, Number(q.vatPercent) || 0), grandTotal: totals.grandTotal, advanceAmount: totals.advance, paymentTerms: (q.paymentTerms || '').slice(0, 1000), validUntil: (q.validUntil || '').slice(0, 32), status: q.status, notes: (q.notes || '').slice(0, 1500) };
-    if (q.id) await updateDoc(doc(db, 'quotations', id), { ...payload, updatedAt: serverTimestamp() });
-    else await setDoc(doc(db, 'quotations', id), { ...payload, createdBy: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    try {
+      if (q.id) await updateDoc(doc(db, 'quotations', id), { ...payload, updatedAt: serverTimestamp() });
+      else await setDoc(doc(db, 'quotations', id), { ...payload, createdBy: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    } catch (err) {
+      this.fb.handleFirestoreError(err, q.id ? OperationType.UPDATE : OperationType.CREATE, `quotations/${id}`);
+    }
     await this.writeAudit(q.id ? 'UPDATE' : 'CREATE', 'quotations', id, payload.refNo); await this.refreshAll(); return id;
   }
 
-  async deleteQuotation(id: string) { if (!this.fb.db) return; await deleteDoc(doc(this.fb.db, 'quotations', id)); await this.writeAudit('DELETE', 'quotations', id, id); await this.refreshAll(); }
+  async deleteQuotation(id: string) {
+    if (!this.fb.db) return;
+    try { await deleteDoc(doc(this.fb.db, 'quotations', id)); }
+    catch (err) { this.fb.handleFirestoreError(err, OperationType.DELETE, `quotations/${id}`); }
+    await this.writeAudit('DELETE', 'quotations', id, id); await this.refreshAll();
+  }
 
   async addFinanceEntry(entry: Omit<ErpFinanceEntry, 'id' | 'createdBy' | 'refNo'>): Promise<string> {
     const db = this.fb.db, uid = this.fb.profile()?.uid;
     if (!db || !uid) throw new Error('Not signed in');
     const id = makeId('FIN'), refNo = `SE-F-${Date.now().toString().slice(-6)}`;
-    await setDoc(doc(db, 'financeEntries', id), { refNo, entryType: entry.entryType, category: entry.category.trim().slice(0, 100), amount: Math.max(0, Number(entry.amount) || 0), date: entry.date.slice(0, 32), projectId: entry.projectId || '', projectName: (entry.projectName || '').slice(0, 160), partyName: (entry.partyName || '').slice(0, 160), paymentMethod: entry.paymentMethod, description: (entry.description || '').slice(0, 1000), createdBy: uid, createdAt: serverTimestamp() });
+    try {
+      await setDoc(doc(db, 'financeEntries', id), { refNo, entryType: entry.entryType, category: entry.category.trim().slice(0, 100), amount: Math.max(0, Number(entry.amount) || 0), date: entry.date.slice(0, 32), projectId: entry.projectId || '', projectName: (entry.projectName || '').slice(0, 160), partyName: (entry.partyName || '').slice(0, 160), paymentMethod: entry.paymentMethod, description: (entry.description || '').slice(0, 1000), createdBy: uid, createdAt: serverTimestamp() });
+    } catch (err) {
+      this.fb.handleFirestoreError(err, OperationType.CREATE, `financeEntries/${id}`);
+    }
     await this.writeAudit('FINANCE', 'financeEntries', id, `${entry.entryType} BDT ${entry.amount}`); await this.refreshAll(); return refNo;
   }
 
-  async deleteFinanceEntry(id: string) { if (!this.fb.db) return; await deleteDoc(doc(this.fb.db, 'financeEntries', id)); await this.writeAudit('DELETE', 'financeEntries', id, id); await this.refreshAll(); }
+  async deleteFinanceEntry(id: string) {
+    if (!this.fb.db) return;
+    try { await deleteDoc(doc(this.fb.db, 'financeEntries', id)); }
+    catch (err) { this.fb.handleFirestoreError(err, OperationType.DELETE, `financeEntries/${id}`); }
+    await this.writeAudit('DELETE', 'financeEntries', id, id); await this.refreshAll();
+  }
 
   async issueOfficialDocument(input: { refNo: string; docType: OfficialDocType; title: string; partyName?: string; projectName?: string; amount?: number; status: OfficialDocStatus; }): Promise<ErpOfficialDocument> {
     const db = this.fb.db, uid = this.fb.profile()?.uid;
     if (!db || !uid) throw new Error('Not signed in');
-    const safeRef = input.refNo.replace(/[^a-zA-Z0-9._-]/g, '-').slice(0, 60);
+    const baseRef = input.refNo.replace(/[^a-zA-Z0-9._-]/g, '-').slice(0, 48);
+    const alreadyExists = this.documents().some((d) => d.refNo === baseRef);
+    const safeRef = alreadyExists ? `${baseRef}-${Date.now().toString(36).slice(-4).toUpperCase()}`.slice(0, 60) : baseRef;
     const issuedAt = new Date().toISOString().slice(0, 10);
     const checksum = computeDocChecksum(safeRef, input.docType, issuedAt);
-    await setDoc(doc(db, 'documents', safeRef), { refNo: safeRef, docType: input.docType, title: input.title.trim().slice(0, 200), partyName: (input.partyName || '').slice(0, 160), projectName: (input.projectName || '').slice(0, 160), amount: Math.max(0, Number(input.amount) || 0), status: input.status, issuedAt, checksum, issuedBy: uid, createdAt: serverTimestamp() });
-    await setDoc(doc(db, 'publicDocVerify', safeRef), { refNo: safeRef, docType: input.docType, company: 'SOHEL ENTERPRISE', issuedAt, status: input.status, checksum });
+    try {
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'documents', safeRef), {
+        refNo: safeRef, docType: input.docType, title: input.title.trim().slice(0, 200),
+        partyName: (input.partyName || '').slice(0, 160), projectName: (input.projectName || '').slice(0, 160),
+        amount: Math.max(0, Number(input.amount) || 0), status: input.status, issuedAt, checksum, issuedBy: uid,
+        createdAt: serverTimestamp(),
+      });
+      batch.set(doc(db, 'publicDocVerify', safeRef), {
+        refNo: safeRef, docType: input.docType, company: 'SOHEL ENTERPRISE', issuedAt, status: input.status, checksum,
+      });
+      await batch.commit();
+    } catch (err) {
+      this.fb.handleFirestoreError(err, OperationType.CREATE, `documents/${safeRef}`);
+    }
     await this.writeAudit('ISSUE_DOC', 'documents', safeRef, `${input.docType} ${safeRef}`); await this.refreshAll();
     return { id: safeRef, refNo: safeRef, docType: input.docType, title: input.title, partyName: input.partyName || '', projectName: input.projectName || '', amount: Math.max(0, Number(input.amount) || 0), status: input.status, issuedAt, checksum, issuedBy: uid };
   }
@@ -378,17 +508,30 @@ export class ErpDataService {
 
   async updateUserRoleAndStatus(uid: string, role: ErpRole, status: UserStatus) {
     const db = this.fb.db; if (!db || !this.fb.isAdmin()) throw new Error('Admin access required');
-    await updateDoc(doc(db, 'users', uid), { role, status, updatedAt: serverTimestamp() });
-    if (role === 'admin' && status === 'active') {
-      const target = this.managedUsers().find((u) => u.uid === uid);
-      await setDoc(doc(db, 'admins', uid), { uid, email: target?.email || '', grantedAt: serverTimestamp() });
+    try {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'users', uid), { role, status, updatedAt: serverTimestamp() });
+      const adminRef = doc(db, 'admins', uid);
+      if (role === 'admin' && status === 'active') {
+        const target = this.managedUsers().find((u) => u.uid === uid);
+        batch.set(adminRef, { uid, email: target?.email || '', grantedAt: serverTimestamp() });
+      } else {
+        batch.delete(adminRef);
+      }
+      await batch.commit();
+    } catch (err) {
+      this.fb.handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
     }
     await this.writeAudit('RBAC_UPDATE', 'users', uid, `${role} / ${status}`); await this.refreshAll();
   }
 
   async saveSettings(s: ErpCompanySettings) {
     const db = this.fb.db, uid = this.fb.profile()?.uid; if (!db || !uid || !this.fb.isAdmin()) throw new Error('Admin access required');
-    await setDoc(doc(db, 'settings', 'company'), { companyName: s.companyName.trim().slice(0, 140), tagline: s.tagline.trim().slice(0, 240), phone: s.phone.trim().slice(0, 40), email: s.email.trim().slice(0, 160), address: s.address.trim().slice(0, 300), defaultVatPercent: Math.min(100, Math.max(0, Number(s.defaultVatPercent) || 0)), quotationValidityDays: Math.min(365, Math.max(1, Number(s.quotationValidityDays) || 15)), updatedBy: uid, updatedAt: serverTimestamp() });
+    try {
+      await setDoc(doc(db, 'settings', 'company'), { companyName: s.companyName.trim().slice(0, 140), tagline: s.tagline.trim().slice(0, 240), phone: s.phone.trim().slice(0, 40), email: s.email.trim().slice(0, 160), address: s.address.trim().slice(0, 300), defaultVatPercent: Math.min(100, Math.max(0, Number(s.defaultVatPercent) || 0)), quotationValidityDays: Math.min(365, Math.max(1, Number(s.quotationValidityDays) || 15)), updatedBy: uid, updatedAt: serverTimestamp() });
+    } catch (err) {
+      this.fb.handleFirestoreError(err, OperationType.WRITE, 'settings/company');
+    }
     await this.writeAudit('SETTINGS', 'settings', 'company', 'Updated settings'); await this.refreshAll();
   }
 

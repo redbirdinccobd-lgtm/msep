@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ErpDataService } from './erp-data.service';
 import { NotificationService } from './notification.service';
 import { formatNumberBn } from './plumbing-catalog';
+import { exportChecklistSheetToA4Pdf } from './a4-pdf-exporter';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,12 +27,16 @@ import { formatNumberBn } from './plumbing-catalog';
             ভবনের সাইজ, তলা সংখ্যা, বাথরুম ও রান্নাঘরের সংখ্যা অনুযায়ী ইউপিভিসি পাইপ, ফিটিংস, স্যানিটারি ওয়্যার ও মিস্ত্রি মজুরির সঠিক প্রাক্কলন।
           </p>
         </div>
-        <div class="flex gap-2">
-          <button type="button" (click)="resetCalculator()" class="se-btn-secondary text-xs py-2 px-3.5">
+        <div class="flex flex-wrap gap-2">
+          <button type="button" (click)="resetCalculator()" class="se-btn-secondary text-xs py-2 px-3.5 whitespace-nowrap">
             <mat-icon class="!text-base">refresh</mat-icon>
             <span>রিসেট</span>
           </button>
-          <button type="button" (click)="applyToQuotation()" class="se-btn-primary text-xs py-2 px-4">
+          <button type="button" (click)="exportAutoPdf()" [disabled]="exportingPdf()" class="se-btn-secondary text-xs py-2 px-3.5 whitespace-nowrap">
+            <mat-icon class="!text-base text-[#f4dc82]">{{ exportingPdf() ? 'hourglass_top' : 'picture_as_pdf' }}</mat-icon>
+            <span>{{ exportingPdf() ? 'PDF তৈরি হচ্ছে...' : 'Export A4 PDF' }}</span>
+          </button>
+          <button type="button" (click)="applyToQuotation()" class="se-btn-primary text-xs py-2 px-4 whitespace-nowrap">
             <mat-icon class="!text-base">playlist_add</mat-icon>
             <span>কোটেশনে যুক্ত করুন</span>
           </button>
@@ -194,6 +199,7 @@ export class AdvancedCalculatorComponent {
   private readonly data = inject(ErpDataService);
   private readonly notify = inject(NotificationService);
 
+  protected readonly exportingPdf = signal(false);
   protected buildingType: 'residential' | 'commercial' | 'industrial' | 'duplex' = 'residential';
   protected floors = 3;
   protected bathrooms = 4;
@@ -446,6 +452,63 @@ export class AdvancedCalculatorComponent {
       this.notify.success('Quotation draft successfully created from calculator! Opening Quotations...');
     } catch {
       this.notify.error('Could not create quotation draft.');
+    }
+  }
+
+  async exportAutoPdf() {
+    this.exportingPdf.set(true);
+    try {
+      const items = this.calculatedItems();
+      const total = this.grandTotalCost();
+      const refNo = `SE-CALC-${Date.now().toString().slice(-6)}`;
+      const issued = await this.data.issueOfficialDocument({
+        refNo,
+        docType: 'Quotation',
+        title: `উন্নত মালামাল ও মজুরি প্রাক্কলন (${this.floors} তলা, ${this.bathrooms} বাথরুম)`,
+        partyName: 'সম্মানিত গ্রাহক ও প্রজেক্ট কর্তৃপক্ষ',
+        amount: total,
+        status: 'Issued',
+      });
+      const s = this.data.settings();
+      await exportChecklistSheetToA4Pdf(
+        {
+          refNo: issued.refNo,
+          docType: 'Quotation',
+          title: issued.title,
+          issuedAt: issued.issuedAt,
+          status: issued.status,
+          checksum: issued.checksum,
+          language: 'bn',
+          isChecklist: true,
+          partyName: 'সম্মানিত গ্রাহক ও প্রজেক্ট কর্তৃপক্ষ',
+          partyAddress: `${this.floors} তলা · ${this.bathrooms} বাথরুম · ${this.kitchens} রান্নাঘর`,
+          ownerName: 'মোঃ সোহেল রানা',
+          ownerTitle: 'প্রোপাইটার · Proprietor',
+          notes: `ভবনের ধরন: ${this.buildingType} | ফিটিংস মান: ${this.qualityGrade} | ওভারহেড ট্যাংক: ${this.tankSizeLiters}L`,
+          rows: items.map((i) => ({
+            label: i.name,
+            category: i.category,
+            qty: i.qty,
+            unit: i.unit,
+            rate: i.unitRate,
+            total: i.qty * i.unitRate,
+            checkStatus: 'Selected',
+            remarks: i.category,
+          })),
+          subtotal: total,
+          grandTotal: total,
+          companyName: s.companyName || 'মেসার্স সোহেল এন্টারপ্রাইজ',
+          companyAddress: s.address || 'ফরিদপুর সদর উপজেলা, ফরিদপুর, বাংলাদেশ',
+          companyPhone: s.phone || '+880 1721-645608',
+          companyEmail: s.email || 'connect.info@gmail.com',
+        },
+        { language: 'bn', filename: `${issued.refNo}-প্রাক্কলন.pdf` },
+      );
+      this.notify.success(`উচ্চ-রেজল্যুশন A4 PDF (${issued.refNo}) ওয়াটারমার্ক ও QR কোডসহ ডাউনলোড হয়েছে।`);
+    } catch {
+      this.notify.error('A4 PDF তৈরি করা যায়নি।');
+    } finally {
+      this.exportingPdf.set(false);
     }
   }
 }

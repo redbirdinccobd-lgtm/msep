@@ -5,6 +5,7 @@ import * as QRCode from 'qrcode';
 import { OfficialDocStatus, OfficialDocType } from './erp-data.service';
 import { NotificationService } from './notification.service';
 import { SmsComposerComponent, SmsComposerPayload } from './sms-composer';
+import { exportElementToA4Pdf } from './a4-pdf-exporter';
 import {
   DEFAULT_AGREEMENT_CLAUSES_BN,
   DEFAULT_AGREEMENT_CLAUSES_EN,
@@ -164,13 +165,23 @@ function numberToWordsBdt(num: number): string {
           <!-- Executive Top Champagne-Gold Accent Ribbon -->
           <div class="absolute top-0 left-0 right-0 h-[5px] bg-gradient-to-r from-[#0f172a] via-[#b89728] to-[#0f172a]"></div>
 
-          <!-- Tamper-Evident Diagonal Watermark -->
-          <div aria-hidden="true" class="pointer-events-none select-none absolute inset-0 flex items-center justify-center opacity-[0.04]">
+          <!-- Tamper-Evident Security Watermark -->
+          <div aria-hidden="true" class="pointer-events-none select-none absolute inset-0 flex flex-col items-center justify-around opacity-[0.055]">
             <div class="-rotate-35 text-center whitespace-nowrap">
-              <div class="text-[48px] font-black tracking-[0.12em] text-slate-900">
+              <div class="text-[46px] font-black tracking-[0.12em] text-slate-900">
                 {{ isBn() ? 'মেসার্স সোহেল এন্টারপ্রাইজ' : 'SOHEL ENTERPRISE' }}
               </div>
-              <div class="text-[17px] font-bold tracking-[0.22em] text-slate-800 mt-1">{{ displayRefNo() }}</div>
+              <div class="text-[16px] font-bold tracking-[0.22em] text-slate-800 mt-1">
+                SECURITY SEAL · {{ displayRefNo() }} · {{ doc().checksum }}
+              </div>
+            </div>
+            <div class="-rotate-35 text-center whitespace-nowrap">
+              <div class="text-[36px] font-black tracking-[0.12em] text-slate-900">
+                {{ isBn() ? 'প্রত্যয়িত দাপ্তরিক নথি' : 'AUTHENTICATED RECORD' }}
+              </div>
+              <div class="text-[13px] font-bold tracking-[0.18em] text-slate-800 mt-1">
+                QR VERIFIED · {{ doc().refNo }}
+              </div>
             </div>
           </div>
 
@@ -747,37 +758,18 @@ export class DocumentEngineComponent {
     if (!el) return;
     this.exporting.set(true);
     try {
-      if ('fonts' in document) {
-        await document.fonts.ready;
-      }
-      const [{ jsPDF }, html2canvasMod] = await Promise.all([import('jspdf'), import('html2canvas')]);
-      const html2canvas = html2canvasMod.default;
-      const canvas = await html2canvas(el, {
-        scale: 2.5,
-        useCORS: true,
-        backgroundColor: '#ffffff',
-        logging: false,
-      });
-      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
-      const imgData = canvas.toDataURL('image/png');
-      const imgW = 210;
-      const imgH = (canvas.height * imgW) / canvas.width;
-      const pageH = 297;
-      let left = imgH;
-      let pos = 0;
-
-      pdf.addImage(imgData, 'PNG', 0, pos, imgW, imgH, undefined, 'FAST');
-      left -= pageH;
-      while (left > 2) {
-        pos = left - imgH;
-        pdf.addPage();
-        pdf.addImage(imgData, 'PNG', 0, pos, imgW, imgH, undefined, 'FAST');
-        left -= pageH;
-      }
-
       const suffix = this.isBn() ? (this.doc().isAgreement ? '-চুক্তিনামা' : '-বাংলা') : '';
-      pdf.save(`${this.doc().refNo}${suffix}.pdf`);
-      this.notify.success(this.isBn() ? `${this.doc().refNo}${suffix}.pdf সফলভাবে ডাউনলোড হয়েছে।` : `Exported ${this.doc().refNo}.pdf`);
+      const filename = `${this.doc().refNo}${suffix}.pdf`;
+      await exportElementToA4Pdf(el, {
+        filename,
+        refNo: this.doc().refNo,
+        checksum: this.doc().checksum,
+        title: this.doc().title,
+        language: this.lang(),
+        verifyUrl: this.verifyUrl(),
+        scale: 3,
+      });
+      this.notify.success(this.isBn() ? `${filename} (High-Res A4 PDF) সফলভাবে ডাউনলোড হয়েছে।` : `Exported ${filename} (High-Res A4 PDF)`);
     } catch {
       this.notify.error(this.isBn() ? 'পিডিএফ তৈরি করা যায়নি।' : 'PDF export failed');
     } finally {

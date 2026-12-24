@@ -203,8 +203,10 @@
         "refNo": { "type": "string" },
         "revision": { "type": "number" },
         "title": { "type": "string" },
+        "customerId": { "type": "string" },
         "customerName": { "type": "string" },
         "customerPhone": { "type": "string" },
+        "customerAddress": { "type": "string" },
         "projectName": { "type": "string" },
         "projectId": { "type": "string" },
         "items": { "type": "array" },
@@ -218,6 +220,7 @@
         "paymentTerms": { "type": "string" },
         "validUntil": { "type": "string" },
         "status": { "type": "string", "enum": ["Draft", "Sent", "Approved", "Rejected", "Revised"] },
+        "stockDeducted": { "type": "boolean" },
         "createdBy": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -296,6 +299,21 @@
       },
       "required": ["trackingNumber", "customerName", "mobileNumber", "address", "requestType", "serviceCategory", "urgency", "description", "status", "createdAt"]
     },
+    "publicRequestStatus": {
+      "title": "PublicRequestStatus",
+      "description": "Privacy-safe public status tracker for customer service requests (no PII).",
+      "type": "object",
+      "properties": {
+        "trackingNumber": { "type": "string" },
+        "requestType": { "type": "string", "enum": ["quote", "issue"] },
+        "serviceCategory": { "type": "string" },
+        "urgency": { "type": "string", "enum": ["normal", "urgent", "emergency"] },
+        "status": { "type": "string", "enum": ["Pending", "Contacted", "In Progress", "Resolved", "Cancelled"] },
+        "assignedTechnician": { "type": "string" },
+        "updatedDate": { "type": "string" }
+      },
+      "required": ["trackingNumber", "requestType", "serviceCategory", "urgency", "status", "updatedDate"]
+    },
     "auditLog": {
       "title": "AuditLog",
       "description": "Immutable append-only security and business action audit trail.",
@@ -371,6 +389,7 @@
     "/documents/{docId}": { "schema": { "$ref": "#/entities/officialDocument" }, "description": "Official A4 document records." },
     "/publicDocVerify/{refNo}": { "schema": { "$ref": "#/entities/publicDocVerify" }, "description": "Public QR verification metadata (no PII, no financials)." },
     "/serviceRequests/{requestId}": { "schema": { "$ref": "#/entities/serviceRequest" }, "description": "Public service requests and complaints." },
+    "/publicRequestStatus/{trackingNumber}": { "schema": { "$ref": "#/entities/publicRequestStatus" }, "description": "Privacy-safe public status tracking for service requests (no PII)." },
     "/auditLogs/{logId}": { "schema": { "$ref": "#/entities/auditLog" }, "description": "Immutable audit log." },
     "/settings/{settingId}": { "schema": { "$ref": "#/entities/companySettings" }, "description": "Company configuration (company and voiceAssistant docs)." }
   }

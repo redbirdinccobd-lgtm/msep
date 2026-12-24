@@ -133,8 +133,17 @@ export class ErpSettingsComponent {
   }
 
   async updateReqStatus(sr: ErpServiceRequest, status: ErpServiceRequest['status']) {
-    try { await this.data.updateServiceRequest(sr.id, status, this.fb.profile()?.displayName || ''); this.notify.success('Request updated.'); }
-    catch { this.notify.error('Update failed.'); }
+    try {
+      await this.data.updateServiceRequest(sr.id, status, this.fb.profile()?.displayName || '', {
+        trackingNumber: sr.trackingNumber,
+        requestType: sr.requestType,
+        serviceCategory: sr.serviceCategory,
+        urgency: sr.urgency,
+      });
+      this.notify.success('Request updated & live tracker synced.');
+    } catch {
+      this.notify.error('Update failed.');
+    }
   }
 
   async changeUser(uid: string, role: ErpRole, status: UserStatus) {

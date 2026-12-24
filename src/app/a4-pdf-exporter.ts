@@ -237,17 +237,34 @@ export async function exportElementToA4Pdf(el: HTMLElement, opts: A4PdfExportOpt
  */
 export async function exportChecklistSheetToA4Pdf(
   doc: A4DocumentPayload,
-  options?: { language?: 'bn' | 'en'; filename?: string },
+  options?: { language?: 'bn' | 'en'; filename?: string; headerQrMode?: 'maps' | 'phone' | 'verify' },
 ): Promise<void> {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
   const isBn = (options?.language ?? doc.language ?? 'bn') === 'bn';
+  const qrMode = options?.headerQrMode ?? doc.headerQrMode ?? 'maps';
   const verifyUrl = `${window.location.origin}/verify?ref=${encodeURIComponent(doc.refNo)}`;
-  const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
-    width: 300,
-    margin: 1,
-    errorCorrectionLevel: 'M',
-  }).catch(() => '');
+  const mapQuery = encodeURIComponent(
+    doc.companyMapQuery || doc.companyAddress || 'SOHEL ENTERPRISE, Faridpur Sadar Upazila, Faridpur, Bangladesh',
+  );
+  const telUrl = `tel:${(doc.companyPhone || '+8801721645608').replace(/[^+\d]/g, '') || '+8801721645608'}`;
+  const headerQrUrl =
+    qrMode === 'maps'
+      ? `https://www.google.com/maps/search/?api=1&query=${mapQuery}`
+      : qrMode === 'phone'
+        ? telUrl
+        : verifyUrl;
+  const headerQrCaption =
+    qrMode === 'maps'
+      ? isBn ? 'গুগল ম্যাপ' : 'Google Maps'
+      : qrMode === 'phone'
+        ? isBn ? 'সরাসরি কল' : 'Tap to Call'
+        : isBn ? 'নথি যাচাই' : 'Verify Doc';
+
+  const [qrDataUrl, headerQrDataUrl] = await Promise.all([
+    QRCode.toDataURL(verifyUrl, { width: 300, margin: 1, errorCorrectionLevel: 'M' }).catch(() => ''),
+    QRCode.toDataURL(headerQrUrl, { width: 220, margin: 1, errorCorrectionLevel: 'M' }).catch(() => ''),
+  ]);
 
   const refDisplay = isBn ? formatRefNoBn(doc.refNo) : doc.refNo;
   const dateDisplay = isBn ? formatDateBn(doc.issuedAt) : doc.issuedAt;
@@ -340,12 +357,15 @@ export async function exportChecklistSheetToA4Pdf(
             <div style="font-size:10px;color:#475569;margin-top:6px;">${isBn ? 'ঠিকানা:' : 'Address:'} ${escapeHtml(doc.companyAddress || 'ফরিদপুর সদর উপজেলা, ফরিদপুর, বাংলাদেশ')}</div>
             <div style="font-size:10px;color:#334155;font-weight:600;margin-top:2px;">${isBn ? 'মুঠোফোন:' : 'Phone:'} ${escapeHtml(bnDigits(doc.companyPhone || '+880 1721-645608'))} · <strong>${isBn ? 'প্রোপাইটার: মোঃ সোহেল রানা' : 'Proprietor: Md. Sohel Rana'}</strong></div>
           </div>
-          <div style="text-align:right;flex-shrink:0;">
-            <div style="font-size:9px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#9e7d19;">${isBn ? 'দাপ্তরিক প্রত্যয়িত নথি' : 'Official Authenticated Record'}</div>
-            <div style="font-size:18px;font-weight:900;color:#0f172a;margin-top:2px;">${isBn ? 'স্যানিটারি ফিনিশিং চেকলিস্ট' : 'Sanitary Finishing Checklist'}</div>
-            <div style="font-size:10.5px;font-weight:700;color:#0f172a;margin-top:3px;">${isBn ? 'স্মারক নং:' : 'REF:'} ${escapeHtml(refDisplay)}</div>
-            <div style="font-size:10px;color:#475569;">${isBn ? 'তারিখ:' : 'Date:'} ${escapeHtml(dateDisplay)}</div>
-            <span style="display:inline-block;margin-top:4px;padding:2px 8px;font-size:9px;font-weight:700;border-radius:4px;border:1px solid #b89728;background:#fdf9ec;color:#7c6111;">${escapeHtml(statusDisplay)}</span>
+          <div style="display:flex;align-items:flex-start;gap:10px;flex-shrink:0;">
+            <div style="text-align:right;">
+              <div style="font-size:9px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#9e7d19;">${isBn ? 'দাপ্তরিক প্রত্যয়িত নথি' : 'Official Authenticated Record'}</div>
+              <div style="font-size:18px;font-weight:900;color:#0f172a;margin-top:2px;">${isBn ? 'স্যানিটারি ফিনিশিং চেকলিস্ট' : 'Sanitary Finishing Checklist'}</div>
+              <div style="font-size:10.5px;font-weight:700;color:#0f172a;margin-top:3px;">${isBn ? 'স্মারক নং:' : 'REF:'} ${escapeHtml(refDisplay)}</div>
+              <div style="font-size:10px;color:#475569;">${isBn ? 'তারিখ:' : 'Date:'} ${escapeHtml(dateDisplay)}</div>
+              <span style="display:inline-block;margin-top:4px;padding:2px 8px;font-size:9px;font-weight:700;border-radius:4px;border:1px solid #b89728;background:#fdf9ec;color:#7c6111;">${escapeHtml(statusDisplay)}</span>
+            </div>
+            ${headerQrDataUrl ? `<div style="display:flex;flex-direction:column;align-items:center;border:1px solid #b89728;background:#ffffff;border-radius:5px;padding:4px;"><img src="${headerQrDataUrl}" alt="${escapeHtml(headerQrCaption)}" style="width:52px;height:52px;" /><span style="font-size:7.5px;font-weight:800;color:#0f172a;margin-top:2px;white-space:nowrap;">${escapeHtml(headerQrCaption)}</span></div>` : ''}
           </div>
         </div>
 

@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { FirebaseService } from './firebase.service';
-import { ErpDataService } from './erp-data.service';
+import { ErpCustomer, ErpDataService } from './erp-data.service';
 import { NotificationService } from './notification.service';
 import { BrandLogoComponent } from './brand-logo';
 import { AuthComponent } from './auth';
@@ -12,6 +12,7 @@ import { A4DocumentPayload, DocumentEngineComponent } from './document-engine';
 import { ErpOverviewComponent } from './erp-overview';
 import { ErpProjectsComponent } from './erp-projects';
 import { ErpChecklistComponent } from './erp-checklist';
+import { ErpCustomersComponent } from './erp-customers';
 import { ErpContractorsComponent } from './erp-contractors';
 import { ErpWorkersComponent } from './erp-workers';
 import { ErpAttendanceComponent } from './erp-attendance';
@@ -37,7 +38,7 @@ interface NavItem {
   standalone: true,
   imports: [
     CommonModule, FormsModule, MatIconModule, BrandLogoComponent, AuthComponent, DocumentEngineComponent,
-    ErpOverviewComponent, ErpProjectsComponent, ErpChecklistComponent, ErpContractorsComponent, ErpWorkersComponent,
+    ErpOverviewComponent, ErpProjectsComponent, ErpChecklistComponent, ErpCustomersComponent, ErpContractorsComponent, ErpWorkersComponent,
     ErpAttendanceComponent, ErpQuotationsComponent, ErpMaterialsComponent, ErpAccountsComponent,
     ErpDocumentsComponent, ErpAiComponent, ErpReportsComponent, ErpSettingsComponent, AdvancedCalculatorComponent,
   ],
@@ -194,10 +195,16 @@ interface NavItem {
               @case ('overview') { <app-erp-overview (navigate)="selectTab($event)" /> }
               @case ('projects') { <app-erp-projects (openDoc)="activeDoc.set($event)" /> }
               @case ('checklist') { <app-erp-checklist (openDoc)="activeDoc.set($event)" (navigate)="selectTab($event)" /> }
+              @case ('customers') { <app-erp-customers (createQuote)="startQuoteForCustomer($event)" /> }
               @case ('contractors') { <app-erp-contractors /> }
               @case ('workers') { <app-erp-workers /> }
               @case ('attendance') { <app-erp-attendance (openDoc)="activeDoc.set($event)" /> }
-              @case ('quotations') { <app-erp-quotations (openDoc)="activeDoc.set($event)" /> }
+              @case ('quotations') {
+                <app-erp-quotations
+                  [preselectedCustomer]="selectedCustomerForQuote()"
+                  (clearPreselected)="selectedCustomerForQuote.set(null)"
+                  (openDoc)="activeDoc.set($event)" />
+              }
               @case ('calculator') { <app-advanced-calculator /> }
               @case ('materials') { <app-erp-materials (openDoc)="activeDoc.set($event)" /> }
               @case ('accounts') { <app-erp-accounts (openDoc)="activeDoc.set($event)" /> }
@@ -240,12 +247,14 @@ export class DashboardComponent {
   readonly activeTab = signal<string>('overview');
   readonly drawerOpen = signal<boolean>(false);
   readonly activeDoc = signal<A4DocumentPayload | null>(null);
+  readonly selectedCustomerForQuote = signal<ErpCustomer | null>(null);
   protected menuSearch = '';
 
   protected readonly navItems: NavItem[] = [
     { id: 'overview', label: 'Overview', bnLabel: 'ড্যাশবোর্ড', icon: 'dashboard' },
     { id: 'projects', label: 'Projects', bnLabel: 'সাইটসমূহ', icon: 'engineering' },
     { id: 'checklist', label: 'Sanitary Checklist', bnLabel: 'চেকলিস্ট', icon: 'checklist' },
+    { id: 'customers', label: 'Customers CRM', bnLabel: 'গ্রাহক তালিকা', icon: 'groups' },
     { id: 'quotations', label: 'Quotations', bnLabel: 'কোটেশন', icon: 'request_quote' },
     { id: 'calculator', label: 'Cost Calculator', bnLabel: 'খরচ ক্যালকুলেটর', icon: 'calculate' },
     { id: 'attendance', label: 'Attendance', bnLabel: 'হাজিরা', icon: 'fact_check' },
@@ -279,6 +288,11 @@ export class DashboardComponent {
     this.activeTab.set(id);
     this.drawerOpen.set(false);
     this.menuSearch = '';
+  }
+
+  startQuoteForCustomer(cust: ErpCustomer) {
+    this.selectedCustomerForQuote.set(cust);
+    this.selectTab('quotations');
   }
 
   goToPublicSite() {

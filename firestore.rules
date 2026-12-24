@@ -366,14 +366,15 @@ service cloud.firestore {
     function isValidQuotation(data) {
       return data.keys().hasAll(['refNo', 'revision', 'title', 'customerName', 'grandTotal', 'status', 'createdBy', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
-          'refNo', 'revision', 'title', 'customerName', 'customerPhone', 'customerAddress',
+          'refNo', 'revision', 'title', 'customerId', 'customerName', 'customerPhone', 'customerAddress',
           'projectId', 'projectName', 'items', 'laborCharge', 'transportCharge',
           'additionalExpense', 'discount', 'vatPercent', 'grandTotal', 'advanceAmount',
-          'paymentTerms', 'validUntil', 'status', 'notes', 'createdBy', 'createdAt', 'updatedAt'
+          'paymentTerms', 'validUntil', 'status', 'stockDeducted', 'notes', 'createdBy', 'createdAt', 'updatedAt'
         ])
         && isRequiredString(data.refNo, 60)
         && isNonNegNumber(data.revision, 1000)
         && isRequiredString(data.title, 200)
+        && (!('customerId' in data) || isShortString(data.customerId, 128))
         && isRequiredString(data.customerName, 140)
         && (!('customerPhone' in data) || isShortString(data.customerPhone, 32))
         && (!('customerAddress' in data) || isShortString(data.customerAddress, 300))
@@ -389,6 +390,7 @@ service cloud.firestore {
         && (!('advanceAmount' in data) || isNonNegNumber(data.advanceAmount, 1000000000))
         && (!('paymentTerms' in data) || isShortString(data.paymentTerms, 1000))
         && (!('validUntil' in data) || isShortString(data.validUntil, 32))
+        && (!('stockDeducted' in data) || data.stockDeducted is bool)
         && (!('notes' in data) || isShortString(data.notes, 1500))
         && data.status in ['Draft', 'Sent', 'Approved', 'Rejected', 'Revised']
         && isRequiredString(data.createdBy, 128);
@@ -511,6 +513,30 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'assignedEmployeeName'])
         && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    function isValidPublicRequestStatus(data, trackingNumber) {
+      return data.keys().hasAll(['trackingNumber', 'requestType', 'serviceCategory', 'urgency', 'status', 'updatedDate'])
+        && data.keys().hasOnly(['trackingNumber', 'requestType', 'serviceCategory', 'urgency', 'status', 'assignedTechnician', 'updatedDate'])
+        && data.trackingNumber == trackingNumber
+        && data.requestType in ['quote', 'issue']
+        && isRequiredString(data.serviceCategory, 100)
+        && data.urgency in ['normal', 'urgent', 'emergency']
+        && data.status in ['Pending', 'Contacted', 'In Progress', 'Resolved', 'Cancelled']
+        && (!('assignedTechnician' in data) || isShortString(data.assignedTechnician, 120))
+        && isRequiredString(data.updatedDate, 40);
+    }
+
+    match /publicRequestStatus/{trackingNumber} {
+      allow get: if isValidId(trackingNumber);
+      allow list: if false;
+      allow create: if isValidId(trackingNumber)
+        && isValidPublicRequestStatus(request.resource.data, trackingNumber)
+        && (request.resource.data.status == 'Pending' || hasRole(['manager', 'supervisor']));
+      allow update: if isValidId(trackingNumber) && hasRole(['manager', 'supervisor'])
+        && isValidPublicRequestStatus(request.resource.data, trackingNumber)
+        && request.resource.data.trackingNumber == resource.data.trackingNumber;
+      allow delete: if isAdmin() && isValidId(trackingNumber);
     }
 
     function isValidAuditLog(data) {

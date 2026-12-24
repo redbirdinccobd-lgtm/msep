@@ -42,6 +42,8 @@ export interface A4DocumentPayload {
   status: OfficialDocStatus;
   checksum: string;
   language?: 'bn' | 'en';
+  headerQrMode?: 'maps' | 'phone' | 'verify';
+  companyMapQuery?: string;
   isAgreement?: boolean;
   isChecklist?: boolean;
   agreementTimeline?: string;
@@ -126,6 +128,33 @@ function numberToWordsBdt(num: number): string {
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <!-- Header QR Mode Switcher -->
+          <div class="inline-flex rounded-lg border border-[#d4af37]/35 bg-[#080e1a] p-0.5 text-[11px] font-bold" role="group" aria-label="Header QR Action">
+            <button
+              type="button"
+              (click)="headerQrMode.set('maps')"
+              class="px-2 py-1.5 rounded-md transition flex items-center gap-1"
+              [class]="headerQrMode() === 'maps' ? 'bg-[#d4af37] text-[#050811]' : 'text-slate-300 hover:text-white'">
+              <mat-icon class="!text-xs">location_on</mat-icon>
+              <span>{{ isBn() ? 'ম্যাপ' : 'Maps' }}</span>
+            </button>
+            <button
+              type="button"
+              (click)="headerQrMode.set('phone')"
+              class="px-2 py-1.5 rounded-md transition flex items-center gap-1"
+              [class]="headerQrMode() === 'phone' ? 'bg-[#d4af37] text-[#050811]' : 'text-slate-300 hover:text-white'">
+              <mat-icon class="!text-xs">call</mat-icon>
+              <span>{{ isBn() ? 'কল' : 'Call' }}</span>
+            </button>
+            <button
+              type="button"
+              (click)="headerQrMode.set('verify')"
+              class="px-2 py-1.5 rounded-md transition flex items-center gap-1"
+              [class]="headerQrMode() === 'verify' ? 'bg-[#d4af37] text-[#050811]' : 'text-slate-300 hover:text-white'">
+              <mat-icon class="!text-xs">qr_code_2</mat-icon>
+              <span>{{ isBn() ? 'যাচাই' : 'Verify' }}</span>
+            </button>
+          </div>
           <!-- Language Switcher -->
           <div class="inline-flex rounded-lg border border-[#d4af37]/35 bg-[#080e1a] p-0.5 text-[11px] font-bold" role="group" aria-label="Document Language">
             <button
@@ -223,20 +252,30 @@ function numberToWordsBdt(num: number): string {
                   </p>
                 }
               </div>
-              <div class="text-right space-y-1 shrink-0">
-                <p class="text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#9e7d19]">
-                  {{ isBn() ? 'দাপ্তরিক প্রত্যয়িত নথি' : 'Official Authenticated Record' }}
-                </p>
-                <h1 class="text-[20px] font-black text-[#0f172a] leading-tight" [class.uppercase]="!isBn()">{{ docTypeLabel() }}</h1>
-                <p class="text-[11px] font-bold text-[#0f172a] pt-0.5" [class.font-mono]="!isBn()">
-                  {{ isBn() ? 'স্মারক নং: ' + displayRefNo() : 'REF: ' + doc().refNo }}
-                </p>
-                <p class="text-[10.5px] text-slate-600">
-                  {{ isBn() ? 'তারিখ: ' + displayDate(doc().issuedAt) : 'Date: ' + doc().issuedAt }}
-                </p>
-                <span class="inline-block px-2.5 py-0.5 text-[9.5px] font-bold rounded border border-[#b89728] text-[#7c6111] bg-[#fdf9ec]" [class.uppercase]="!isBn()">
-                  {{ displayStatus() }}
-                </span>
+              <div class="flex items-start gap-3 shrink-0">
+                <div class="text-right space-y-1">
+                  <p class="text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#9e7d19]">
+                    {{ isBn() ? 'দাপ্তরিক প্রত্যয়িত নথি' : 'Official Authenticated Record' }}
+                  </p>
+                  <h1 class="text-[20px] font-black text-[#0f172a] leading-tight" [class.uppercase]="!isBn()">{{ docTypeLabel() }}</h1>
+                  <p class="text-[11px] font-bold text-[#0f172a] pt-0.5" [class.font-mono]="!isBn()">
+                    {{ isBn() ? 'স্মারক নং: ' + displayRefNo() : 'REF: ' + doc().refNo }}
+                  </p>
+                  <p class="text-[10.5px] text-slate-600">
+                    {{ isBn() ? 'তারিখ: ' + displayDate(doc().issuedAt) : 'Date: ' + doc().issuedAt }}
+                  </p>
+                  <span class="inline-block px-2.5 py-0.5 text-[9.5px] font-bold rounded border border-[#b89728] text-[#7c6111] bg-[#fdf9ec]" [class.uppercase]="!isBn()">
+                    {{ displayStatus() }}
+                  </span>
+                </div>
+                @if (headerQrDataUrl()) {
+                  <div class="flex flex-col items-center border border-[#b89728]/55 rounded-md bg-white p-1.5 shrink-0 shadow-xs">
+                    <img [src]="headerQrDataUrl()" [alt]="headerQrLabel()" class="w-[54px] h-[54px]" />
+                    <span class="text-[7.5px] font-extrabold text-[#0f172a] tracking-tight mt-0.5 leading-none whitespace-nowrap">
+                      {{ headerQrLabel() }}
+                    </span>
+                  </div>
+                }
               </div>
             </div>
 
@@ -627,12 +666,20 @@ export class DocumentEngineComponent {
   closed = output<void>();
 
   readonly lang = signal<'bn' | 'en'>('bn');
+  readonly headerQrMode = signal<'maps' | 'phone' | 'verify'>('maps');
   readonly qrDataUrl = signal('');
+  readonly headerQrDataUrl = signal('');
   readonly verifyUrl = signal('');
   readonly exporting = signal(false);
   readonly smsTarget = signal<SmsComposerPayload | null>(null);
 
   protected readonly isBn = computed(() => this.lang() === 'bn');
+  protected readonly headerQrLabel = computed(() => {
+    const mode = this.headerQrMode();
+    if (mode === 'maps') return this.isBn() ? '📍 গুগল ম্যাপ' : 'Google Maps';
+    if (mode === 'phone') return this.isBn() ? '📞 সরাসরি কল' : 'Tap to Call';
+    return this.isBn() ? '✓ নথি যাচাই' : 'Verify Doc';
+  });
   protected readonly docTypeLabel = computed(() => {
     if (this.doc().isChecklist) {
       return this.isBn() ? 'স্যানিটারি ফিনিশিং চেকলিস্ট' : 'Sanitary Finishing Checklist';
@@ -664,6 +711,9 @@ export class DocumentEngineComponent {
       if (current.language) {
         this.lang.set(current.language);
       }
+      if (current.headerQrMode) {
+        this.headerQrMode.set(current.headerQrMode);
+      }
       if (isPlatformBrowser(this.platformId)) {
         const url = `${window.location.origin}/verify?ref=${encodeURIComponent(current.refNo)}`;
         this.verifyUrl.set(url);
@@ -671,6 +721,27 @@ export class DocumentEngineComponent {
           .then((d) => this.qrDataUrl.set(d))
           .catch(() => this.qrDataUrl.set(''));
       }
+    });
+
+    effect(() => {
+      const current = this.doc();
+      const mode = this.headerQrMode();
+      if (!isPlatformBrowser(this.platformId)) return;
+      let targetUrl = '';
+      if (mode === 'maps') {
+        const query = encodeURIComponent(
+          current.companyMapQuery || current.companyAddress || 'SOHEL ENTERPRISE, Faridpur Sadar Upazila, Faridpur, Bangladesh',
+        );
+        targetUrl = `https://www.google.com/maps/search/?api=1&query=${query}`;
+      } else if (mode === 'phone') {
+        const tel = (current.companyPhone || '+8801721645608').replace(/[^+\d]/g, '') || '+8801721645608';
+        targetUrl = `tel:${tel}`;
+      } else {
+        targetUrl = `${window.location.origin}/verify?ref=${encodeURIComponent(current.refNo)}`;
+      }
+      QRCode.toDataURL(targetUrl, { width: 220, margin: 1, errorCorrectionLevel: 'M' })
+        .then((d) => this.headerQrDataUrl.set(d))
+        .catch(() => this.headerQrDataUrl.set(''));
     });
   }
 

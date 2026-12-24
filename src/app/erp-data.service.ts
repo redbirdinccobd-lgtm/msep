@@ -1,6 +1,7 @@
 import { Injectable, inject, signal, computed, effect } from '@angular/core';
 import { collection, doc, getDocs, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, query, orderBy, limit, serverTimestamp } from 'firebase/firestore';
 import { FirebaseService, OperationType, ErpRole, UserStatus } from './firebase.service';
+import { PLUMBING_MASTER_CATALOG } from './plumbing-catalog';
 
 export const PLUMBING_CATEGORIES = [
   'Water Supply Pipelines', 'Drainage Systems', 'Sewerage Pipelines', 'Bathroom Plumbing', 'Kitchen Plumbing',
@@ -43,11 +44,12 @@ export interface ErpMaterial { id: string; sku: string; name: string; category: 
 export interface ErpInventoryTx { id: string; materialId: string; materialName: string; txType: 'purchase' | 'issue_to_project' | 'return' | 'wastage' | 'adjustment'; quantityDelta: number; unitRate: number; projectId: string; projectName: string; supplierId: string; note: string; recordedBy: string; createdAtLabel: string; }
 export interface QuotationLineItem { description: string; category: string; unit: string; quantity: number; unitRate: number; }
 
+export interface ErpCustomer { id: string; name: string; phone: string; email: string; address: string; company: string; notes: string; createdBy: string; }
 export interface ErpQuotation {
-  id: string; refNo: string; revision: number; title: string; customerName: string; customerPhone: string; customerAddress: string;
+  id: string; refNo: string; revision: number; title: string; customerId?: string; customerName: string; customerPhone: string; customerAddress: string;
   projectId: string; projectName: string; items: QuotationLineItem[]; laborCharge: number; transportCharge: number;
   additionalExpense: number; discount: number; vatPercent: number; grandTotal: number; advanceAmount: number;
-  paymentTerms: string; validUntil: string; status: 'Draft' | 'Sent' | 'Approved' | 'Rejected' | 'Revised'; notes: string; createdBy: string;
+  paymentTerms: string; validUntil: string; status: 'Draft' | 'Sent' | 'Approved' | 'Rejected' | 'Revised'; stockDeducted?: boolean; notes: string; createdBy: string;
 }
 
 export type FinanceEntryType = 'income' | 'expense' | 'customer_payment' | 'contractor_payment' | 'worker_payroll' | 'worker_advance';
@@ -57,6 +59,7 @@ export type OfficialDocStatus = 'Issued' | 'Approved' | 'Paid' | 'Draft' | 'Revo
 export interface ErpOfficialDocument { id: string; refNo: string; docType: OfficialDocType; title: string; partyName: string; projectName: string; amount: number; status: OfficialDocStatus; issuedAt: string; checksum: string; issuedBy: string; }
 export interface ErpPublicVerifyRecord { refNo: string; docType: string; company: string; issuedAt: string; status: OfficialDocStatus; checksum: string; }
 export interface ErpServiceRequest { id: string; trackingNumber: string; customerName: string; mobileNumber: string; address: string; requestType: 'quote' | 'issue'; serviceCategory: string; urgency: 'normal' | 'urgent' | 'emergency'; expectedDate: string; description: string; status: 'Pending' | 'Contacted' | 'In Progress' | 'Resolved' | 'Cancelled'; assignedEmployeeName: string; }
+export interface ErpPublicRequestStatus { trackingNumber: string; requestType: 'quote' | 'issue'; serviceCategory: string; urgency: 'normal' | 'urgent' | 'emergency'; status: ErpServiceRequest['status']; assignedTechnician: string; updatedDate: string; }
 export interface ErpAuditLog { id: string; actorUid: string; actorEmail: string; actorRole: string; action: string; module: string; targetId: string; summary: string; createdAtLabel: string; }
 export interface ErpManagedUser { uid: string; email: string; displayName: string; photoURL?: string; phone?: string; role: ErpRole; status: UserStatus; }
 export interface ErpCompanySettings { companyName: string; tagline: string; phone: string; email: string; address: string; defaultVatPercent: number; quotationValidityDays: number; }
@@ -102,6 +105,7 @@ export class ErpDataService {
   readonly lastSyncAt = signal<string | null>(null);
   readonly projects = signal<ErpProject[]>([]);
   readonly contractors = signal<ErpContractor[]>([]);
+  readonly customers = signal<ErpCustomer[]>([]);
   readonly workers = signal<ErpWorker[]>([]);
   readonly attendance = signal<ErpAttendance[]>([]);
   readonly suppliers = signal<ErpSupplier[]>([]);
@@ -129,7 +133,7 @@ export class ErpDataService {
     effect(() => {
       if (this.fb.authReady() && this.fb.isSignedIn() && this.fb.isActive()) this.refreshAll();
       else if (this.fb.authReady() && !this.fb.isSignedIn()) {
-        this.projects.set([]); this.contractors.set([]); this.workers.set([]); this.attendance.set([]);
+        this.projects.set([]); this.contractors.set([]); this.customers.set([]); this.workers.set([]); this.attendance.set([]);
         this.suppliers.set([]); this.materials.set([]); this.inventoryTransactions.set([]);
         this.quotations.set([]); this.financeEntries.set([]); this.documents.set([]);
         this.serviceRequests.set([]); this.auditLogs.set([]); this.managedUsers.set([]);
@@ -168,6 +172,7 @@ export class ErpDataService {
       if (this.fb.isStaff()) {
         tasks.push(
           safeList<ErpContractor>('contractors').then((r) => this.contractors.set(r)),
+          safeList<ErpCustomer>('customers', 250).then((r) => this.customers.set(r)),
           safeList<ErpWorker>('workers').then((r) => this.workers.set(r)),
           safeList<ErpAttendance>('attendance', 300).then((r) => this.attendance.set(r)),
           safeList<ErpSupplier>('suppliers').then((r) => this.suppliers.set(r)),
@@ -236,14 +241,112 @@ export class ErpDataService {
     const db = this.fb.db;
     if (!db) throw new Error('Database unavailable');
     const id = makeId('SR'), trackingNumber = `SE-${Date.now().toString().slice(-6)}`;
-    await setDoc(doc(db, 'serviceRequests', id), { trackingNumber, customerName: input.customerName.trim().slice(0, 120), mobileNumber: input.mobileNumber.trim().slice(0, 24), address: input.address.trim().slice(0, 300), requestType: input.requestType, serviceCategory: input.serviceCategory.slice(0, 100), urgency: input.urgency, description: input.description.trim().slice(0, 1500), status: 'Pending', createdAt: serverTimestamp() });
+    const updatedDate = new Date().toISOString().slice(0, 10);
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'serviceRequests', id), {
+      trackingNumber,
+      customerName: input.customerName.trim().slice(0, 120),
+      mobileNumber: input.mobileNumber.trim().slice(0, 24),
+      address: (input.address.trim() || 'Faridpur / Bangladesh').slice(0, 300),
+      requestType: input.requestType,
+      serviceCategory: input.serviceCategory.slice(0, 100),
+      urgency: input.urgency,
+      description: input.description.trim().slice(0, 1500),
+      status: 'Pending',
+      createdAt: serverTimestamp(),
+    });
+    batch.set(doc(db, 'publicRequestStatus', trackingNumber), {
+      trackingNumber,
+      requestType: input.requestType,
+      serviceCategory: input.serviceCategory.slice(0, 100),
+      urgency: input.urgency,
+      status: 'Pending',
+      assignedTechnician: '',
+      updatedDate,
+    });
+    await batch.commit();
     return trackingNumber;
   }
 
-  async updateServiceRequest(id: string, status: ErpServiceRequest['status'], assignedEmployeeName: string) {
+  async updateServiceRequest(
+    id: string,
+    status: ErpServiceRequest['status'],
+    assignedEmployeeName: string,
+    meta?: { trackingNumber: string; requestType: 'quote' | 'issue'; serviceCategory: string; urgency: 'normal' | 'urgent' | 'emergency' },
+  ) {
+    const db = this.fb.db;
+    if (!db) return;
+    const cleanTech = assignedEmployeeName.slice(0, 120);
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'serviceRequests', id), { status, assignedEmployeeName: cleanTech });
+    if (meta?.trackingNumber) {
+      batch.set(doc(db, 'publicRequestStatus', meta.trackingNumber), {
+        trackingNumber: meta.trackingNumber,
+        requestType: meta.requestType || 'quote',
+        serviceCategory: (meta.serviceCategory || 'Plumbing').slice(0, 100),
+        urgency: meta.urgency || 'normal',
+        status,
+        assignedTechnician: cleanTech,
+        updatedDate: new Date().toISOString().slice(0, 10),
+      });
+    }
+    await batch.commit();
+    await this.writeAudit('UPDATE', 'serviceRequests', id, `Status -> ${status}`);
+    await this.refreshAll();
+  }
+
+  async lookupPublicRequestStatus(trackingNumber: string): Promise<ErpPublicRequestStatus | null> {
+    const db = this.fb.db;
+    if (!db) return null;
+    const safeId = trackingNumber.trim().toUpperCase().replace(/[^A-Z0-9._-]/g, '');
+    if (!safeId) return null;
+    try {
+      const snap = await getDoc(doc(db, 'publicRequestStatus', safeId));
+      if (!snap.exists()) return null;
+      const d = snap.data();
+      return {
+        trackingNumber: String(d['trackingNumber'] || safeId),
+        requestType: (d['requestType'] as 'quote' | 'issue') || 'quote',
+        serviceCategory: String(d['serviceCategory'] || ''),
+        urgency: (d['urgency'] as 'normal' | 'urgent' | 'emergency') || 'normal',
+        status: (d['status'] as ErpServiceRequest['status']) || 'Pending',
+        assignedTechnician: String(d['assignedTechnician'] || ''),
+        updatedDate: String(d['updatedDate'] || ''),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async saveCustomer(c: Omit<ErpCustomer, 'id' | 'createdBy'> & { id?: string }): Promise<string> {
+    const db = this.fb.db, uid = this.fb.profile()?.uid;
+    if (!db || !uid) throw new Error('Not signed in');
+    const id = c.id || makeId('CUS');
+    const payload = {
+      name: c.name.trim().slice(0, 140),
+      phone: c.phone.trim().slice(0, 32),
+      email: (c.email || '').trim().slice(0, 160),
+      address: (c.address.trim() || 'ফরিদপুর, বাংলাদেশ').slice(0, 300),
+      company: (c.company || '').trim().slice(0, 140),
+      notes: (c.notes || '').trim().slice(0, 1000),
+    };
+    try {
+      if (c.id) await updateDoc(doc(db, 'customers', id), { ...payload, updatedAt: serverTimestamp() });
+      else await setDoc(doc(db, 'customers', id), { ...payload, createdBy: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    } catch (err) {
+      this.fb.handleFirestoreError(err, c.id ? OperationType.UPDATE : OperationType.CREATE, `customers/${id}`);
+    }
+    await this.writeAudit(c.id ? 'UPDATE' : 'CREATE', 'customers', id, payload.name);
+    await this.refreshAll();
+    return id;
+  }
+
+  async deleteCustomer(id: string) {
     if (!this.fb.db) return;
-    await updateDoc(doc(this.fb.db, 'serviceRequests', id), { status, assignedEmployeeName: assignedEmployeeName.slice(0, 120) });
-    await this.writeAudit('UPDATE', 'serviceRequests', id, `Status -> ${status}`); await this.refreshAll();
+    try { await deleteDoc(doc(this.fb.db, 'customers', id)); }
+    catch (err) { this.fb.handleFirestoreError(err, OperationType.DELETE, `customers/${id}`); }
+    await this.writeAudit('DELETE', 'customers', id, id);
+    await this.refreshAll();
   }
 
   async saveProject(proj: Omit<ErpProject, 'id' | 'createdBy'> & { id?: string }): Promise<string> {
@@ -428,18 +531,142 @@ export class ErpDataService {
     return items.length;
   }
 
-  async saveQuotation(q: Omit<ErpQuotation, 'id' | 'createdBy'> & { id?: string }): Promise<string> {
+  private findMatchingMaterial(line: QuotationLineItem, materials: ErpMaterial[]): ErpMaterial | null {
+    const desc = (line.description || '').trim().toLowerCase();
+    if (!desc) return null;
+    const exact = materials.find(
+      (m) => m.name.trim().toLowerCase() === desc || m.sku.trim().toLowerCase() === desc,
+    );
+    if (exact) return exact;
+
+    const catalogHit = PLUMBING_MASTER_CATALOG.find(
+      (c) => c.nameBn.trim().toLowerCase() === desc || c.nameEn.trim().toLowerCase() === desc,
+    );
+    if (catalogHit) {
+      const bnLower = catalogHit.nameBn.trim().toLowerCase();
+      const enLower = catalogHit.nameEn.trim().toLowerCase();
+      const catMatch = materials.find((m) => {
+        const mn = m.name.trim().toLowerCase();
+        return mn === bnLower || mn === enLower || m.sku.trim().toLowerCase() === catalogHit.id.toLowerCase();
+      });
+      if (catMatch) return catMatch;
+    }
+
+    if (desc.length >= 4) {
+      return (
+        materials.find((m) => {
+          const mn = m.name.trim().toLowerCase();
+          return mn.length >= 4 && (mn.includes(desc) || desc.includes(mn));
+        }) || null
+      );
+    }
+    return null;
+  }
+
+  async saveQuotation(
+    q: Omit<ErpQuotation, 'id' | 'createdBy'> & { id?: string },
+  ): Promise<{ id: string; deductedItems: string[]; lowStockAlerts: string[]; skippedReason?: string }> {
     const db = this.fb.db, uid = this.fb.profile()?.uid;
     if (!db || !uid) throw new Error('Not signed in');
     const id = q.id || makeId('QUO'), totals = calculateQuotationTotals(q);
-    const payload = { refNo: (q.refNo || `SE-Q-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`).slice(0, 60), revision: Math.max(1, Number(q.revision) || 1), title: q.title.trim().slice(0, 200), customerName: q.customerName.trim().slice(0, 140), customerPhone: (q.customerPhone || '').slice(0, 32), customerAddress: (q.customerAddress || '').slice(0, 300), projectId: q.projectId || '', projectName: (q.projectName || '').slice(0, 160), items: (q.items || []).slice(0, 150), laborCharge: Math.max(0, Number(q.laborCharge) || 0), transportCharge: Math.max(0, Number(q.transportCharge) || 0), additionalExpense: Math.max(0, Number(q.additionalExpense) || 0), discount: totals.discount, vatPercent: Math.max(0, Number(q.vatPercent) || 0), grandTotal: totals.grandTotal, advanceAmount: totals.advance, paymentTerms: (q.paymentTerms || '').slice(0, 1000), validUntil: (q.validUntil || '').slice(0, 32), status: q.status, notes: (q.notes || '').slice(0, 1500) };
+    const existing = q.id ? this.quotations().find((x) => x.id === q.id) : undefined;
+    const alreadyDeducted = Boolean(q.stockDeducted || existing?.stockDeducted);
+    const role = this.fb.currentRole();
+    const canDeductStock = this.fb.isAdmin() || role === 'manager' || role === 'supervisor';
+
+    const deductedItems: string[] = [];
+    const lowStockAlerts: string[] = [];
+    let skippedReason: string | undefined;
+
+    const aggregatedDeductions = new Map<string, { material: ErpMaterial; qty: number }>();
+    if (q.status === 'Approved' && !alreadyDeducted) {
+      if (!canDeductStock) {
+        skippedReason = 'role';
+      } else {
+        const inventory = this.materials();
+        for (const item of q.items || []) {
+          const qty = Math.max(0, Number(item.quantity) || 0);
+          if (qty <= 0) continue;
+          const mat = this.findMatchingMaterial(item, inventory);
+          if (mat) {
+            const prev = aggregatedDeductions.get(mat.id);
+            if (prev) prev.qty += qty;
+            else aggregatedDeductions.set(mat.id, { material: mat, qty });
+          }
+        }
+      }
+    }
+
+    const willDeduct = aggregatedDeductions.size > 0;
+    const nextStockDeducted = alreadyDeducted || willDeduct;
+    const payload = {
+      refNo: (q.refNo || `SE-Q-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`).slice(0, 60),
+      revision: Math.max(1, Number(q.revision) || 1),
+      title: q.title.trim().slice(0, 200),
+      customerId: (q.customerId || '').slice(0, 128),
+      customerName: q.customerName.trim().slice(0, 140),
+      customerPhone: (q.customerPhone || '').slice(0, 32),
+      customerAddress: (q.customerAddress || '').slice(0, 300),
+      projectId: q.projectId || '',
+      projectName: (q.projectName || '').slice(0, 160),
+      items: (q.items || []).slice(0, 150),
+      laborCharge: Math.max(0, Number(q.laborCharge) || 0),
+      transportCharge: Math.max(0, Number(q.transportCharge) || 0),
+      additionalExpense: Math.max(0, Number(q.additionalExpense) || 0),
+      discount: totals.discount,
+      vatPercent: Math.max(0, Number(q.vatPercent) || 0),
+      grandTotal: totals.grandTotal,
+      advanceAmount: totals.advance,
+      paymentTerms: (q.paymentTerms || '').slice(0, 1000),
+      validUntil: (q.validUntil || '').slice(0, 32),
+      status: q.status,
+      stockDeducted: nextStockDeducted,
+      notes: (q.notes || '').slice(0, 1500),
+    };
+
     try {
-      if (q.id) await updateDoc(doc(db, 'quotations', id), { ...payload, updatedAt: serverTimestamp() });
-      else await setDoc(doc(db, 'quotations', id), { ...payload, createdBy: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      const batch = writeBatch(db);
+      if (q.id) batch.update(doc(db, 'quotations', id), { ...payload, updatedAt: serverTimestamp() });
+      else batch.set(doc(db, 'quotations', id), { ...payload, createdBy: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+
+      for (const { material, qty } of aggregatedDeductions.values()) {
+        const nextStock = Math.max(0, material.stockQty - qty);
+        batch.set(doc(db, 'inventoryTransactions', makeId('ITX')), {
+          materialId: material.id,
+          materialName: material.name.slice(0, 180),
+          txType: 'issue_to_project',
+          quantityDelta: -qty,
+          unitRate: material.unitRate,
+          projectId: payload.projectId,
+          projectName: payload.projectName || payload.customerName,
+          supplierId: material.supplierId || '',
+          note: `Auto-deducted on Quotation Approval (${payload.refNo})`.slice(0, 400),
+          recordedBy: uid,
+          createdAt: serverTimestamp(),
+        });
+        batch.update(doc(db, 'materials', material.id), {
+          stockQty: nextStock,
+          updatedAt: serverTimestamp(),
+        });
+        deductedItems.push(`${material.name} (-${qty} ${material.unit})`);
+        if (nextStock <= material.minThreshold) {
+          lowStockAlerts.push(`${material.name} (${nextStock} ${material.unit})`);
+        }
+      }
+
+      await batch.commit();
     } catch (err) {
       this.fb.handleFirestoreError(err, q.id ? OperationType.UPDATE : OperationType.CREATE, `quotations/${id}`);
     }
-    await this.writeAudit(q.id ? 'UPDATE' : 'CREATE', 'quotations', id, payload.refNo); await this.refreshAll(); return id;
+
+    await this.writeAudit(
+      willDeduct ? 'QUO_APPROVE_STOCK' : q.id ? 'UPDATE' : 'CREATE',
+      'quotations',
+      id,
+      willDeduct ? `${payload.refNo} (Deducted ${deductedItems.length} stock items)` : payload.refNo,
+    );
+    await this.refreshAll();
+    return { id, deductedItems, lowStockAlerts, skippedReason };
   }
 
   async deleteQuotation(id: string) {
@@ -536,6 +763,6 @@ export class ErpDataService {
   }
 
   exportBackupJson(): string {
-    return JSON.stringify({ exportedAt: new Date().toISOString(), company: 'SOHEL ENTERPRISE', data: { projects: this.projects(), contractors: this.contractors(), workers: this.workers(), attendance: this.attendance(), suppliers: this.suppliers(), materials: this.materials(), inventoryTransactions: this.inventoryTransactions(), quotations: this.quotations(), financeEntries: this.financeEntries(), documents: this.documents(), settings: this.settings() } }, null, 2);
+    return JSON.stringify({ exportedAt: new Date().toISOString(), company: 'SOHEL ENTERPRISE', data: { customers: this.customers(), projects: this.projects(), contractors: this.contractors(), workers: this.workers(), attendance: this.attendance(), suppliers: this.suppliers(), materials: this.materials(), inventoryTransactions: this.inventoryTransactions(), quotations: this.quotations(), financeEntries: this.financeEntries(), documents: this.documents(), settings: this.settings() } }, null, 2);
   }
 }

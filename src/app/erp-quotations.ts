@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, output, signal, computed, PLATFORM_ID } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output, signal, computed, effect, PLATFORM_ID } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { calculateQuotationTotals, ErpDataService, ErpQuotation, QuotationLineItem } from './erp-data.service';
+import { calculateQuotationTotals, ErpCustomer, ErpDataService, ErpQuotation, QuotationLineItem } from './erp-data.service';
 import { FirebaseService } from './firebase.service';
 import { NotificationService } from './notification.service';
 import { A4DocumentPayload } from './document-engine';
@@ -145,9 +145,16 @@ type BuilderTab = 'catalog' | 'scan' | 'summary';
                     {{ q.customerName }} · {{ isBn() ? bnDigits(q.customerPhone || '—') : (q.customerPhone || '—') }}
                   </p>
                 </div>
-                <span class="text-[10px] font-bold px-2.5 py-0.5 rounded border border-[#d4af37]/35 bg-[#d4af37]/10 text-[#f4dc82] shrink-0">
-                  {{ isBn() ? statusLabelBn(q.status) : q.status }}
-                </span>
+                <div class="flex flex-col items-end gap-1 shrink-0">
+                  <span class="text-[10px] font-bold px-2.5 py-0.5 rounded border border-[#d4af37]/35 bg-[#d4af37]/10 text-[#f4dc82]">
+                    {{ isBn() ? statusLabelBn(q.status) : q.status }}
+                  </span>
+                  @if (q.stockDeducted) {
+                    <span class="text-[9px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/35 text-emerald-300">
+                      {{ isBn() ? 'স্টক কর্তন সম্পন্ন' : 'Stock Deducted' }}
+                    </span>
+                  }
+                </div>
               </div>
 
               <div class="grid grid-cols-3 gap-2 rounded-xl bg-[#080e1a] border border-[#d4af37]/12 p-2.5 text-xs">
@@ -177,6 +184,12 @@ type BuilderTab = 'catalog' | 'scan' | 'summary';
                 <button type="button" (click)="emitDoc(q, 'Invoice', false)" class="se-btn-secondary text-xs py-1.5 px-3">
                   {{ isBn() ? 'চালান / বিল' : 'Invoice' }}
                 </button>
+                @if (fb.canManageQuotations() && q.status !== 'Approved') {
+                  <button type="button" (click)="approveAndDeduct(q)" class="se-btn-secondary text-xs py-1.5 px-3 border-emerald-400/40 text-emerald-300">
+                    <mat-icon class="!text-sm">check_circle</mat-icon>
+                    <span>{{ isBn() ? 'অনুমোদন ও স্টক আপডেট' : 'Approve & Deduct Stock' }}</span>
+                  </button>
+                }
                 <button type="button" (click)="openSmsForQuotation(q, false)" class="se-btn-secondary text-xs py-1.5 px-3 border-emerald-400/35 text-emerald-200">
                   <mat-icon class="!text-sm">sms</mat-icon>
                   <span>{{ isBn() ? 'এসএমএস' : 'SMS' }}</span>
@@ -457,6 +470,60 @@ type BuilderTab = 'catalog' | 'scan' | 'summary';
               <!-- TAB 3: SUMMARY, CUSTOMER, TOTALS & AGREEMENT -->
               @if (activeTab() === 'summary') {
                 <div class="space-y-4">
+                  <!-- CRM Customer Selector & Status Bar -->
+                  <div class="rounded-xl bg-[#080e1a] border border-[#d4af37]/25 p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    <div>
+                      <label for="quo-crm-pick" class="text-[#f4dc82] font-bold block mb-1">
+                        {{ isBn() ? 'CRM থেকে গ্রাহক বাছাই করুন' : 'Select from Customer CRM' }}
+                      </label>
+                      <select
+                        id="quo-crm-pick"
+                        [(ngModel)]="selectedCrmId"
+                        (ngModelChange)="applyCrmCustomer($event)"
+                        class="se-input text-xs">
+                        <option value="">{{ isBn() ? '-- নতুন / ম্যানুয়াল এন্ট্রি --' : '-- New / Manual Customer --' }}</option>
+                        @for (c of data.customers(); track c.id) {
+                          <option [value]="c.id">{{ c.name }} ({{ c.phone }})</option>
+                        }
+                      </select>
+                    </div>
+                    <div>
+                      <label for="quo-proj" class="text-slate-300 font-semibold block mb-1">{{ isBn() ? 'সংযুক্ত প্রকল্প / সাইট' : 'Linked Project' }}</label>
+                      <select id="quo-proj" [(ngModel)]="form.projectId" (ngModelChange)="syncProjectName($event)" class="se-input text-xs">
+                        <option value="">{{ isBn() ? '-- ঐচ্ছিক --' : '-- Optional --' }}</option>
+                        @for (p of data.projects(); track p.id) {
+                          <option [value]="p.id">{{ p.name }}</option>
+                        }
+                      </select>
+                    </div>
+                    <div>
+                      <label for="quo-status" class="text-slate-300 font-semibold block mb-1">{{ isBn() ? 'কোটেশন অবস্থা' : 'Status' }}</label>
+                      <select id="quo-status" [(ngModel)]="form.status" class="se-input text-xs">
+                        <option value="Draft">{{ isBn() ? 'খসড়া (Draft)' : 'Draft' }}</option>
+                        <option value="Sent">{{ isBn() ? 'প্রেরিত (Sent)' : 'Sent' }}</option>
+                        <option value="Approved">{{ isBn() ? 'অনুমোদিত (Approved)' : 'Approved' }}</option>
+                        <option value="Revised">{{ isBn() ? 'সংশোধিত (Revised)' : 'Revised' }}</option>
+                        <option value="Rejected">{{ isBn() ? 'বাতিল (Rejected)' : 'Rejected' }}</option>
+                      </select>
+                    </div>
+                    @if (!form.customerId) {
+                      <label class="sm:col-span-3 flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer pt-1">
+                        <input type="checkbox" [(ngModel)]="saveNewCustomerToCrm" class="accent-[#d4af37] w-4 h-4" />
+                        <span>{{ isBn() ? 'সংরক্ষণের সময় এই নতুন গ্রাহকের তথ্য স্বয়ংক্রিয়ভাবে Customer CRM-এ সেভ করুন' : 'Automatically save this new customer to Customer CRM on save' }}</span>
+                      </label>
+                    }
+                    @if (form.status === 'Approved' && !form.stockDeducted) {
+                      <div class="sm:col-span-3 rounded-lg bg-emerald-500/10 border border-emerald-400/30 px-3 py-2 text-[11px] text-emerald-200 flex items-center gap-2">
+                        <mat-icon class="!text-base text-emerald-300 shrink-0">inventory</mat-icon>
+                        <span>
+                          {{ isBn()
+                            ? 'অনুমোদিত হিসেবে সেভ করলে তালিকাভুক্ত মালামালের সাথে মিল থাকা ইনভেন্টরি স্টক স্বয়ংক্রিয়ভাবে কমে যাবে এবং লেজার তৈরি হবে।'
+                            : 'Saving as Approved will automatically deduct matching items from warehouse inventory and create stock ledger entries.' }}
+                        </span>
+                      </div>
+                    }
+                  </div>
+
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div>
                       <label for="quo-title" class="text-slate-300 font-semibold block mb-1">{{ isBn() ? 'কোটেশন / চুক্তির শিরোনাম *' : 'Title *' }}</label>
@@ -617,6 +684,8 @@ export class ErpQuotationsComponent {
   protected readonly data = inject(ErpDataService);
   protected readonly fb = inject(FirebaseService);
   private readonly notify = inject(NotificationService);
+  preselectedCustomer = input<ErpCustomer | null>(null);
+  clearPreselected = output<void>();
   openDoc = output<A4DocumentPayload>();
 
   protected readonly categories = CATALOG_CATEGORIES;
@@ -626,6 +695,8 @@ export class ErpQuotationsComponent {
   protected readonly selectedCategory = signal('all');
   protected catalogSearch = '';
   protected agreementTimeline = '১৫ কর্মদিবস';
+  protected selectedCrmId = '';
+  protected saveNewCustomerToCrm = true;
 
   protected editingId = '';
   protected readonly showForm = signal(false);
@@ -642,6 +713,16 @@ export class ErpQuotationsComponent {
   protected readonly extractedItems = signal<ExtractedScanItem[]>([]);
 
   private readonly itemsRev = signal(0);
+
+  constructor() {
+    effect(() => {
+      const cust = this.preselectedCustomer();
+      if (cust) {
+        this.openForm(undefined, 'catalog', cust);
+        this.clearPreselected.emit();
+      }
+    });
+  }
 
   protected readonly filteredCatalog = computed(() => {
     const cat = this.selectedCategory();
@@ -674,6 +755,7 @@ export class ErpQuotationsComponent {
       refNo: `SE-Q-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`,
       revision: 1,
       title: this.isBn() ? 'প্লাম্বিং ও স্যানিটারি কাজের দরপত্র' : 'Plumbing & Sanitary Quotation',
+      customerId: '',
       customerName: '',
       customerPhone: '',
       customerAddress: '',
@@ -690,6 +772,7 @@ export class ErpQuotationsComponent {
       paymentTerms: this.isBn() ? DEFAULT_PAYMENT_TERMS_BN : DEFAULT_PAYMENT_TERMS_EN,
       validUntil: valid,
       status: 'Draft',
+      stockDeducted: false,
       notes: '',
     };
   }
@@ -714,7 +797,7 @@ export class ErpQuotationsComponent {
     return translateStatusBn(status);
   }
 
-  openForm(q?: ErpQuotation, tab: BuilderTab = 'catalog') {
+  openForm(q?: ErpQuotation, tab: BuilderTab = 'catalog', preCustomer?: ErpCustomer) {
     this.editingId = q?.id || '';
     this.extractedItems.set([]);
     this.scanPreviewUrl.set('');
@@ -722,33 +805,68 @@ export class ErpQuotationsComponent {
     this.scanFileName.set('');
     this.activeTab.set(tab);
     this.agreementTimeline = this.isBn() ? '১৫ কর্মদিবস' : '15 working days';
+    this.saveNewCustomerToCrm = !q && !preCustomer;
 
-    this.form = q
-      ? {
-          refNo: q.refNo,
-          revision: q.revision + 1,
-          title: q.title,
-          customerName: q.customerName,
-          customerPhone: q.customerPhone,
-          customerAddress: q.customerAddress,
-          projectId: q.projectId,
-          projectName: q.projectName,
-          items: q.items.map((i) => ({ ...i })),
-          laborCharge: q.laborCharge,
-          transportCharge: q.transportCharge,
-          additionalExpense: q.additionalExpense,
-          discount: q.discount,
-          vatPercent: q.vatPercent,
-          grandTotal: q.grandTotal,
-          advanceAmount: q.advanceAmount,
-          paymentTerms: q.paymentTerms,
-          validUntil: q.validUntil,
-          status: q.status,
-          notes: q.notes,
-        }
-      : this.emptyForm();
+    if (q) {
+      this.selectedCrmId = q.customerId || '';
+      this.form = {
+        refNo: q.refNo,
+        revision: q.revision + 1,
+        title: q.title,
+        customerId: q.customerId || '',
+        customerName: q.customerName,
+        customerPhone: q.customerPhone,
+        customerAddress: q.customerAddress,
+        projectId: q.projectId,
+        projectName: q.projectName,
+        items: q.items.map((i) => ({ ...i })),
+        laborCharge: q.laborCharge,
+        transportCharge: q.transportCharge,
+        additionalExpense: q.additionalExpense,
+        discount: q.discount,
+        vatPercent: q.vatPercent,
+        grandTotal: q.grandTotal,
+        advanceAmount: q.advanceAmount,
+        paymentTerms: q.paymentTerms,
+        validUntil: q.validUntil,
+        status: q.status,
+        stockDeducted: Boolean(q.stockDeducted),
+        notes: q.notes,
+      };
+    } else {
+      this.form = this.emptyForm();
+      if (preCustomer) {
+        this.selectedCrmId = preCustomer.id;
+        this.form.customerId = preCustomer.id;
+        this.form.customerName = preCustomer.name;
+        this.form.customerPhone = preCustomer.phone;
+        this.form.customerAddress = preCustomer.address;
+      } else {
+        this.selectedCrmId = '';
+      }
+    }
     this.bump();
     this.showForm.set(true);
+  }
+
+  applyCrmCustomer(custId: string) {
+    this.selectedCrmId = custId;
+    if (!custId) {
+      this.form.customerId = '';
+      return;
+    }
+    const found = this.data.customers().find((c) => c.id === custId);
+    if (found) {
+      this.form.customerId = found.id;
+      this.form.customerName = found.name;
+      this.form.customerPhone = found.phone;
+      this.form.customerAddress = found.address;
+    }
+  }
+
+  syncProjectName(projectId: string) {
+    const found = this.data.projects().find((p) => p.id === projectId);
+    this.form.projectName = found ? found.name : '';
   }
 
   private matchesCatalog(line: QuotationLineItem, item: CatalogItem): boolean {
@@ -943,6 +1061,40 @@ export class ErpQuotationsComponent {
     this.activeTab.set('summary');
   }
 
+  private notifyStockOutcome(res: { deductedItems: string[]; lowStockAlerts: string[]; skippedReason?: string }) {
+    if (res.deductedItems.length > 0) {
+      this.notify.success(
+        this.isBn()
+          ? `স্টক থেকে ${toBengaliDigits(res.deductedItems.length)} টি মালামাল স্বয়ংক্রিয়ভাবে কর্তন করা হয়েছে।`
+          : `Auto-deducted ${res.deductedItems.length} item(s) from warehouse stock.`,
+      );
+    }
+    if (res.lowStockAlerts.length > 0) {
+      this.notify.warning(
+        this.isBn()
+          ? `স্টক সতর্কতা: ${res.lowStockAlerts.slice(0, 3).join(', ')} ন্যূনতম সীমার নিচে!`
+          : `Low Stock Alert: ${res.lowStockAlerts.slice(0, 3).join(', ')}`,
+      );
+    }
+    if (res.skippedReason === 'role') {
+      this.notify.warning(
+        this.isBn()
+          ? 'কোটেশন অনুমোদিত হয়েছে; তবে স্টক কর্তনের জন্য ম্যানেজার বা সুপারভাইজার অনুমতি প্রয়োজন।'
+          : 'Quotation Approved. Warehouse stock deduction requires Manager/Supervisor permission.',
+      );
+    }
+  }
+
+  async approveAndDeduct(q: ErpQuotation) {
+    try {
+      const res = await this.data.saveQuotation({ ...q, status: 'Approved' });
+      this.notify.success(this.isBn() ? `${q.refNo} অনুমোদিত হয়েছে।` : `${q.refNo} approved.`);
+      this.notifyStockOutcome(res);
+    } catch {
+      this.notify.error(this.isBn() ? 'অনুমোদন করা যায়নি।' : 'Could not approve quotation.');
+    }
+  }
+
   async save() {
     const cleanItems = this.form.items.filter((i) => i.description.trim());
     if (!this.form.title.trim() || !this.form.customerName.trim()) {
@@ -954,11 +1106,30 @@ export class ErpQuotationsComponent {
       return;
     }
     try {
+      if (this.saveNewCustomerToCrm && !this.form.customerId && this.form.customerPhone.trim()) {
+        const alreadyExists = this.data.customers().find(
+          (c) => c.phone.trim() === this.form.customerPhone.trim() || c.name.trim().toLowerCase() === this.form.customerName.trim().toLowerCase(),
+        );
+        if (alreadyExists) {
+          this.form.customerId = alreadyExists.id;
+        } else {
+          this.form.customerId = await this.data.saveCustomer({
+            name: this.form.customerName,
+            phone: this.form.customerPhone,
+            email: '',
+            address: this.form.customerAddress || 'ফরিদপুর, বাংলাদেশ',
+            company: '',
+            notes: `Added from Quotation ${this.form.refNo}`,
+          });
+        }
+      }
+
       this.form.items = cleanItems;
       const savedTotals = calculateQuotationTotals(this.form);
       const snapshot = { ...this.form };
-      await this.data.saveQuotation(this.editingId ? { ...this.form, id: this.editingId } : this.form);
+      const res = await this.data.saveQuotation(this.editingId ? { ...this.form, id: this.editingId } : this.form);
       this.notify.success(this.isBn() ? 'কোটেশন সফলভাবে সংরক্ষিত হয়েছে।' : 'Quotation saved.');
+      this.notifyStockOutcome(res);
       this.showForm.set(false);
       if (snapshot.customerPhone.trim()) {
         this.smsTarget.set({

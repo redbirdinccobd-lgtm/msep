@@ -6,6 +6,7 @@ import { ErpDataService, ErpFinanceEntry, FinanceEntryType } from './erp-data.se
 import { FirebaseService } from './firebase.service';
 import { NotificationService } from './notification.service';
 import { A4DocumentPayload } from './document-engine';
+import { makeIdempotencyKey, roundMoney } from './finance-math';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -20,7 +21,7 @@ import { A4DocumentPayload } from './document-engine';
           <p class="text-xs text-slate-400">Track income, expenses, customer/contractor payments, payroll, and A4 receipts</p>
         </div>
         @if (fb.canManageFinance()) {
-          <button type="button" (click)="showForm.set(true)" class="se-btn-primary text-xs py-2 px-3.5">
+          <button type="button" (click)="openNewEntry()" class="se-btn-primary text-xs py-2 px-3.5">
             <mat-icon class="!text-base">add</mat-icon>
             <span>Post Entry</span>
           </button>
@@ -30,10 +31,12 @@ import { A4DocumentPayload } from './document-engine';
       @if (!fb.canViewFinance()) {
         <div class="se-card p-8 text-center text-sm text-amber-300">Your role does not have permission to view accounting records.</div>
       } @else {
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div class="se-card p-4"><p class="text-[11px] text-slate-400 uppercase">Total Income</p><p class="text-xl font-mono font-extrabold text-emerald-300 tabular-nums mt-1">৳{{ data.totalIncome() | number:'1.0-0' }}</p></div>
-          <div class="se-card p-4"><p class="text-[11px] text-slate-400 uppercase">Total Expenses</p><p class="text-xl font-mono font-extrabold text-rose-300 tabular-nums mt-1">৳{{ data.totalExpenses() | number:'1.0-0' }}</p></div>
-          <div class="se-card p-4 border-[#d4af37]/25"><p class="text-[11px] text-slate-400 uppercase">Net Balance</p><p class="text-xl font-mono font-extrabold tabular-nums mt-1" [class]="data.netCashflow() >= 0 ? 'text-[#f4dc82]' : 'text-rose-300'">৳{{ data.netCashflow() | number:'1.0-0' }}</p></div>
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <div class="se-card p-4"><p class="text-[11px] text-slate-400 uppercase">Total Income</p><p class="text-lg font-mono font-extrabold text-emerald-300 tabular-nums mt-1">৳{{ data.totalIncome() | number:'1.2-2' }}</p></div>
+          <div class="se-card p-4"><p class="text-[11px] text-slate-400 uppercase">Total Expenses</p><p class="text-lg font-mono font-extrabold text-rose-300 tabular-nums mt-1">৳{{ data.totalExpenses() | number:'1.2-2' }}</p></div>
+          <div class="se-card p-4 border-[#d4af37]/30"><p class="text-[11px] text-slate-400 uppercase">Net Balance</p><p class="text-lg font-mono font-extrabold tabular-nums mt-1" [class]="data.netCashflow() >= 0 ? 'text-[#f4dc82]' : 'text-rose-300'">৳{{ data.netCashflow() | number:'1.2-2' }}</p></div>
+          <div class="se-card p-4"><p class="text-[11px] text-slate-400 uppercase">Receivables</p><p class="text-lg font-mono font-extrabold text-sky-300 tabular-nums mt-1">৳{{ data.totalReceivables() | number:'1.0-0' }}</p></div>
+          <div class="se-card p-4"><p class="text-[11px] text-slate-400 uppercase">Supplier Payables</p><p class="text-lg font-mono font-extrabold text-amber-300 tabular-nums mt-1">৳{{ data.totalSupplierPayables() | number:'1.0-0' }}</p></div>
         </div>
 
         <div class="se-card overflow-x-auto">
@@ -104,9 +107,13 @@ import { A4DocumentPayload } from './document-engine';
               </div>
               <div class="sm:col-span-2"><label for="fin-desc" class="text-slate-300 font-semibold block mb-1">Description</label><textarea id="fin-desc" rows="2" [(ngModel)]="form.description" class="se-input"></textarea></div>
             </div>
+            <div class="flex items-center justify-between gap-2 text-[10px] text-slate-400 font-mono">
+              <span>Idempotency Guard: {{ currentIdempotencyKey() }}</span>
+              <span>Poisha-exact math</span>
+            </div>
             <div class="flex justify-end gap-2">
-              <button type="button" (click)="showForm.set(false)" class="se-btn-secondary text-xs">Cancel</button>
-              <button type="button" (click)="submit()" class="se-btn-primary text-xs">Confirm &amp; Post</button>
+              <button type="button" (click)="showForm.set(false)" [disabled]="submitting()" class="se-btn-secondary text-xs">Cancel</button>
+              <button type="button" (click)="submit()" [disabled]="submitting()" class="se-btn-primary text-xs">{{ submitting() ? 'Posting...' : 'Confirm & Post' }}</button>
             </div>
           </div>
         </div>
@@ -134,24 +141,39 @@ export class ErpAccountsComponent {
   openDoc = output<A4DocumentPayload>();
 
   protected readonly showForm = signal(false);
+  protected readonly submitting = signal(false);
   protected readonly confirmDelete = signal<ErpFinanceEntry | null>(null);
+  protected readonly currentIdempotencyKey = signal<string>(makeIdempotencyKey('FIN'));
   protected form = this.emptyForm();
 
   private emptyForm(): Omit<ErpFinanceEntry, 'id' | 'createdBy' | 'refNo'> {
     return { entryType: 'customer_payment', category: 'Project Milestone', amount: 0, date: new Date().toISOString().slice(0, 10), projectId: '', projectName: '', partyName: '', paymentMethod: 'Bank', description: '' };
   }
 
+  openNewEntry() {
+    this.form = this.emptyForm();
+    this.currentIdempotencyKey.set(makeIdempotencyKey('FIN'));
+    this.showForm.set(true);
+  }
+
   isInflow(type: FinanceEntryType): boolean { return type === 'income' || type === 'customer_payment'; }
 
   async submit() {
-    if (!this.form.category.trim() || this.form.amount <= 0) { this.notify.warning('Enter valid category and amount.'); return; }
+    if (this.submitting()) return;
+    const safeAmount = roundMoney(this.form.amount);
+    if (!this.form.category.trim() || safeAmount <= 0) { this.notify.warning('Enter valid category and amount.'); return; }
     const proj = this.data.projects().find((p) => p.id === this.form.projectId);
+    this.submitting.set(true);
     try {
-      const refNo = await this.data.addFinanceEntry({ ...this.form, projectName: proj?.name || '' });
+      const refNo = await this.data.addFinanceEntry(
+        { ...this.form, amount: safeAmount, projectName: proj?.name || '' },
+        this.currentIdempotencyKey(),
+      );
       this.notify.success(`Posted ${refNo}`);
       this.form = this.emptyForm();
       this.showForm.set(false);
     } catch { this.notify.error('Failed to post entry.'); }
+    finally { this.submitting.set(false); }
   }
 
   async doDelete(id: string) {

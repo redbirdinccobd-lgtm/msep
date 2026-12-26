@@ -38,9 +38,19 @@ import { BrandLogoComponent } from './brand-logo';
           @for (w of filtered(); track w.id) {
             <div class="se-card-hover p-4 space-y-3">
               <div class="flex items-center gap-3">
-                <div class="w-12 h-12 rounded-xl overflow-hidden bg-[#080e1a] border border-[#d4af37]/20 flex items-center justify-center shrink-0">
+                <div class="relative w-12 h-12 rounded-xl overflow-hidden bg-[#080e1a] border border-[#d4af37]/25 flex items-center justify-center shrink-0 group">
                   @if (w.photoUrl) { <img [src]="w.photoUrl" [alt]="w.name" class="w-full h-full object-cover" /> }
                   @else { <mat-icon class="text-slate-500">person</mat-icon> }
+                  @if (fb.canManageHR()) {
+                    <label
+                      [attr.for]="'wrk-quick-photo-' + w.id"
+                      title="Photo Update"
+                      class="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex flex-col items-center justify-center text-[8px] font-bold text-[#f4dc82] leading-tight text-center px-0.5 cursor-pointer">
+                      <mat-icon class="!text-xs">photo_camera</mat-icon>
+                      <span>Photo</span>
+                    </label>
+                    <input [id]="'wrk-quick-photo-' + w.id" type="file" accept="image/*" (change)="quickUpdatePhoto($event, w)" class="sr-only" [attr.aria-label]="'Update photo for ' + w.name" />
+                  }
                 </div>
                 <div class="min-w-0 flex-1">
                   <p class="text-[10px] font-mono text-[#f4dc82]">{{ w.employeeCode }}</p>
@@ -182,6 +192,31 @@ export class ErpWorkersComponent {
     const reader = new FileReader();
     reader.onload = () => { this.form.photoUrl = String(reader.result || ''); };
     reader.readAsDataURL(file);
+  }
+
+  quickUpdatePhoto(ev: Event, w: ErpWorker) {
+    if (!isPlatformBrowser(this.platformId) || !this.fb.canManageHR()) return;
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (file.size > 80 * 1024) {
+      this.notify.warning('Worker photo must be 80KB or smaller.');
+      input.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const photoUrl = String(reader.result || '');
+      if (!photoUrl) return;
+      try {
+        await this.data.saveWorker({ ...w, photoUrl });
+        this.notify.success(`Photo updated for ${w.name}.`);
+      } catch {
+        this.notify.error('Could not update worker photo.');
+      }
+    };
+    reader.readAsDataURL(file);
+    input.value = '';
   }
 
   async save() {

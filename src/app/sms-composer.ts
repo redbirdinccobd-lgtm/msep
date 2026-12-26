@@ -3,6 +3,7 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { NotificationService } from './notification.service';
+import { FirebaseService } from './firebase.service';
 import { formatNumberBn, formatRefNoBn, toBengaliDigits } from './plumbing-catalog';
 
 export interface SmsComposerPayload {
@@ -185,6 +186,7 @@ export interface SmsComposerPayload {
 export class SmsComposerComponent {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly notify = inject(NotificationService);
+  private readonly fb = inject(FirebaseService);
 
   data = input.required<SmsComposerPayload>();
   closed = output<void>();
@@ -319,9 +321,10 @@ export class SmsComposerComponent {
 
     this.sending.set(true);
     try {
+      const headers = await this.fb.authHeaders({ 'Content-Type': 'application/json' });
       const resp = await fetch('/api/sms/send', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ phone: raw, message: this.messageText() }),
       });
       const data = await resp.json().catch(() => ({}));

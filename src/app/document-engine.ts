@@ -34,6 +34,13 @@ export interface A4DocumentRow {
   remarks?: string;
 }
 
+export interface ChecklistDeliverySignature {
+  name: string;
+  roleLabel: string;
+  date: string;
+  dataUrl: string;
+}
+
 export interface A4DocumentPayload {
   refNo: string;
   docType: OfficialDocType;
@@ -46,6 +53,10 @@ export interface A4DocumentPayload {
   companyMapQuery?: string;
   isAgreement?: boolean;
   isChecklist?: boolean;
+  deliverySignatures?: {
+    storeManager?: ChecklistDeliverySignature;
+    receiver?: ChecklistDeliverySignature;
+  };
   agreementTimeline?: string;
   agreementClauses?: string[];
   partyName?: string;
@@ -593,43 +604,77 @@ function numberToWordsBdt(num: number): string {
             }
           </div>
 
-          <!-- Footer: 3 Signatures + QR Verification Bar -->
+          <!-- Footer: Signatures + QR Verification Bar -->
           <div class="relative z-10 pt-5 mt-5 border-t border-slate-300 space-y-3.5" style="break-inside: avoid;">
-            <div class="grid grid-cols-3 gap-6 text-center text-[10.5px] font-semibold text-slate-800 pt-8">
-              <div class="border-t border-slate-800 pt-1.5">
-                @if (doc().isAgreement) {
-                  <p>{{ isBn() ? 'প্রথম পক্ষের স্বাক্ষর' : 'First Party Signature' }}</p>
-                  <p class="text-[9.2px] text-slate-500 font-normal">{{ isBn() ? '(মালিক / গ্রাহক)' : '(Client / Owner)' }}</p>
-                } @else if (doc().isChecklist) {
-                  <p>{{ isBn() ? 'সাইট সুপারভাইজার / মেকানিক' : 'Site Supervisor / Plumber' }}</p>
-                  <p class="text-[9.2px] text-slate-500 font-normal">{{ isBn() ? '(কাজের গুণগত মান নিশ্চিতকারী)' : '(Quality Inspection & Testing)' }}</p>
-                } @else {
-                  <p>{{ isBn() ? 'মেকানিকের স্বাক্ষর' : "Mechanic's Signature" }}</p>
-                }
+            @if (doc().isChecklist) {
+              <div class="grid grid-cols-2 gap-6 text-[10.5px] text-slate-800 pt-2">
+                <!-- Store Manager Signature -->
+                <div class="border border-slate-300 rounded-md p-3 bg-slate-50/70">
+                  <p class="text-[9.5px] font-bold uppercase tracking-wider text-[#7c6111] mb-1">
+                    {{ isBn() ? 'স্টোর ম্যানেজার (সরবরাহকারী)' : 'Store Manager (Dispatched By)' }}
+                  </p>
+                  <div class="h-14 border-b border-slate-700 flex items-end justify-center pb-1">
+                    @if (doc().deliverySignatures?.storeManager?.dataUrl) {
+                      <img [src]="doc().deliverySignatures?.storeManager?.dataUrl" alt="Store Manager Signature" class="max-h-12 max-w-full object-contain" />
+                    }
+                  </div>
+                  <div class="flex items-center justify-between gap-2 mt-1.5 text-[10px]">
+                    <span class="font-semibold truncate">
+                      {{ isBn() ? 'নাম:' : 'Name:' }} {{ doc().deliverySignatures?.storeManager?.name || '____________________' }}
+                    </span>
+                    <span class="font-mono text-[9.5px] text-slate-600 shrink-0">
+                      {{ isBn() ? 'তারিখ:' : 'Date:' }} {{ doc().deliverySignatures?.storeManager?.date || '____/____/____' }}
+                    </span>
+                  </div>
+                </div>
+                <!-- Customer / Technician Signature -->
+                <div class="border border-slate-300 rounded-md p-3 bg-slate-50/70">
+                  <p class="text-[9.5px] font-bold uppercase tracking-wider text-[#7c6111] mb-1">
+                    {{ doc().deliverySignatures?.receiver?.roleLabel || (isBn() ? 'গ্রাহক / টেকনিশিয়ান (গ্রহণকারী)' : 'Customer / Technician (Received By)') }}
+                  </p>
+                  <div class="h-14 border-b border-slate-700 flex items-end justify-center pb-1">
+                    @if (doc().deliverySignatures?.receiver?.dataUrl) {
+                      <img [src]="doc().deliverySignatures?.receiver?.dataUrl" alt="Customer or Technician Signature" class="max-h-12 max-w-full object-contain" />
+                    }
+                  </div>
+                  <div class="flex items-center justify-between gap-2 mt-1.5 text-[10px]">
+                    <span class="font-semibold truncate">
+                      {{ isBn() ? 'নাম:' : 'Name:' }} {{ doc().deliverySignatures?.receiver?.name || '____________________' }}
+                    </span>
+                    <span class="font-mono text-[9.5px] text-slate-600 shrink-0">
+                      {{ isBn() ? 'তারিখ:' : 'Date:' }} {{ doc().deliverySignatures?.receiver?.date || '____/____/____' }}
+                    </span>
+                  </div>
+                </div>
               </div>
-              <div class="border-t border-slate-800 pt-1.5">
-                @if (doc().isAgreement) {
-                  <p>{{ isBn() ? 'সাক্ষীর স্বাক্ষর' : 'Witness Signature' }}</p>
-                  <p class="text-[9.2px] text-slate-500 font-normal">{{ isBn() ? '(নাম ও মুঠোফোন)' : '(Name & Phone)' }}</p>
-                } @else if (doc().isChecklist) {
-                  <p>{{ isBn() ? 'প্রোপাইটার — মোঃ সোহেল রানা' : 'Proprietor — Md. Sohel Rana' }}</p>
-                  <p class="text-[9.2px] text-slate-500 font-normal">{{ isBn() ? '(মেসার্স সোহেল এন্টারপ্রাইজ)' : '(SOHEL ENTERPRISE Official)' }}</p>
-                } @else {
-                  <p>{{ isBn() ? 'ব্যবস্থাপকের স্বাক্ষর' : "Manager's Signature" }}</p>
-                }
+            } @else {
+              <div class="grid grid-cols-3 gap-6 text-center text-[10.5px] font-semibold text-slate-800 pt-8">
+                <div class="border-t border-slate-800 pt-1.5">
+                  @if (doc().isAgreement) {
+                    <p>{{ isBn() ? 'প্রথম পক্ষের স্বাক্ষর' : 'First Party Signature' }}</p>
+                    <p class="text-[9.2px] text-slate-500 font-normal">{{ isBn() ? '(মালিক / গ্রাহক)' : '(Client / Owner)' }}</p>
+                  } @else {
+                    <p>{{ isBn() ? 'মেকানিকের স্বাক্ষর' : "Mechanic's Signature" }}</p>
+                  }
+                </div>
+                <div class="border-t border-slate-800 pt-1.5">
+                  @if (doc().isAgreement) {
+                    <p>{{ isBn() ? 'সাক্ষীর স্বাক্ষর' : 'Witness Signature' }}</p>
+                    <p class="text-[9.2px] text-slate-500 font-normal">{{ isBn() ? '(নাম ও মুঠোফোন)' : '(Name & Phone)' }}</p>
+                  } @else {
+                    <p>{{ isBn() ? 'ব্যবস্থাপকের স্বাক্ষর' : "Manager's Signature" }}</p>
+                  }
+                </div>
+                <div class="border-t border-slate-800 pt-1.5">
+                  @if (doc().isAgreement) {
+                    <p>{{ isBn() ? 'দ্বিতীয় পক্ষের স্বাক্ষর' : 'Second Party Signature' }}</p>
+                    <p class="text-[9.2px] text-slate-500 font-normal">{{ isBn() ? '(মেসার্স সোহেল এন্টারপ্রাইজ)' : '(SOHEL ENTERPRISE)' }}</p>
+                  } @else {
+                    <p>{{ isBn() ? 'গ্রাহক / কর্তৃপক্ষের স্বাক্ষর' : 'Authorized Signature' }}</p>
+                  }
+                </div>
               </div>
-              <div class="border-t border-slate-800 pt-1.5">
-                @if (doc().isAgreement) {
-                  <p>{{ isBn() ? 'দ্বিতীয় পক্ষের স্বাক্ষর' : 'Second Party Signature' }}</p>
-                  <p class="text-[9.2px] text-slate-500 font-normal">{{ isBn() ? '(মেসার্স সোহেল এন্টারপ্রাইজ)' : '(SOHEL ENTERPRISE)' }}</p>
-                } @else if (doc().isChecklist) {
-                  <p>{{ isBn() ? 'গ্রাহক / সাইট কর্তৃপক্ষের অনুমোদন' : 'Client / Site Acceptance' }}</p>
-                  <p class="text-[9.2px] text-slate-500 font-normal">{{ isBn() ? '(চূড়ান্ত মালামাল ও কাজ বুঝে পেলাম)' : '(Final Handover Sign-off)' }}</p>
-                } @else {
-                  <p>{{ isBn() ? 'গ্রাহক / কর্তৃপক্ষের স্বাক্ষর' : 'Authorized Signature' }}</p>
-                }
-              </div>
-            </div>
+            }
 
             <div class="flex items-center justify-between gap-4 bg-[#f8fafc] border border-slate-300 rounded-md p-2.5">
               <div class="text-[9.5px] text-slate-600 space-y-0.5 leading-snug">

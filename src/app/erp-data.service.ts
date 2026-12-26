@@ -2,6 +2,7 @@ import { Injectable, inject, signal, computed, effect } from '@angular/core';
 import { collection, doc, getDocs, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, query, orderBy, limit, serverTimestamp } from 'firebase/firestore';
 import { FirebaseService, OperationType, ErpRole, UserStatus } from './firebase.service';
 import { PLUMBING_MASTER_CATALOG } from './plumbing-catalog';
+import { addMoney, calculateExactQuoteTotals, roundMoney, sanitizeIdempotencyId, subMoney, sumMoney } from './finance-math';
 
 export const PLUMBING_CATEGORIES = [
   'Water Supply Pipelines', 'Drainage Systems', 'Sewerage Pipelines', 'Bathroom Plumbing', 'Kitchen Plumbing',
@@ -11,7 +12,7 @@ export const PLUMBING_CATEGORIES = [
 export interface ProjectDailyReport { id: string; date: string; summary: string; workersPresent: number; issues?: string; authorName: string; }
 export interface ProjectPlumbingTask { id: string; category: string; description: string; measurement: string; quantity: number; unit: string; unitRate: number; laborCost: number; progress: number; status: 'Pending' | 'In Progress' | 'Tested' | 'Completed'; }
 export interface ProjectMaterialLine { materialId?: string; name: string; sizeSpec?: string; unit: string; quantity: number; status: 'Needed' | 'Issued' | 'Installed' | 'Returned'; }
-export interface ProjectAttachment { id: string; name: string; dataUrl: string; uploadedAt: string; }
+export interface ProjectAttachment { id: string; name: string; dataUrl: string; uploadedAt: string; tag?: 'Before' | 'After' | 'General'; }
 
 export interface ErpProject {
   id: string; name: string; code: string; ownerName: string; ownerPhone: string; address: string; location: string;
@@ -64,6 +65,64 @@ export interface ErpAuditLog { id: string; actorUid: string; actorEmail: string;
 export interface ErpManagedUser { uid: string; email: string; displayName: string; photoURL?: string; phone?: string; role: ErpRole; status: UserStatus; }
 export interface ErpCompanySettings { companyName: string; tagline: string; phone: string; email: string; address: string; defaultVatPercent: number; quotationValidityDays: number; }
 
+export interface PurchaseOrderLine {
+  materialId: string;
+  materialName: string;
+  sku: string;
+  unit: string;
+  orderedQty: number;
+  receivedQty: number;
+  unitRate: number;
+}
+export interface GrnEntry {
+  grnNo: string;
+  date: string;
+  receivedBy: string;
+  totalValue: number;
+  note: string;
+}
+export interface ErpPurchaseOrder {
+  id: string;
+  poNo: string;
+  supplierId: string;
+  supplierName: string;
+  projectId: string;
+  projectName: string;
+  items: PurchaseOrderLine[];
+  grnHistory: GrnEntry[];
+  totalAmount: number;
+  receivedAmount: number;
+  status: 'Draft' | 'Ordered' | 'Partially Received' | 'Received' | 'Cancelled';
+  notes: string;
+  createdBy: string;
+}
+export interface ErpLeaveRequest {
+  id: string;
+  workerUid: string;
+  workerId: string;
+  workerName: string;
+  dateFrom: string;
+  dateTo: string;
+  days: number;
+  reason: string;
+  status: 'Pending' | 'Approved' | 'Rejected';
+  reviewedBy: string;
+  reviewNote: string;
+}
+export interface ErpAiApproval {
+  id: string;
+  kind: 'stock_deduction' | 'payment_draft' | 'purchase_order' | 'quotation_draft';
+  title: string;
+  summary: string;
+  payloadJson: string;
+  status: 'Pending' | 'Approved' | 'Rejected';
+  requestedBy: string;
+  requestedByName: string;
+  reviewedBy: string;
+  reviewNote: string;
+  createdAtLabel: string;
+}
+
 export const DEFAULT_SETTINGS: ErpCompanySettings = {
   companyName: 'SOHEL ENTERPRISE', tagline: 'Reliable Plumbing, Built to Last · মেসার্স সোহেল এন্টারপ্রাইজ',
   phone: '+880 1721-645608', email: 'connect.info@gmail.com',
@@ -88,14 +147,7 @@ export function computeDocChecksum(refNo: string, docType: string, issuedAt: str
 }
 
 export function calculateQuotationTotals(q: { items: QuotationLineItem[]; laborCharge: number; transportCharge: number; additionalExpense: number; discount: number; vatPercent: number; advanceAmount: number; }) {
-  const materialsSubtotal = q.items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity) || 0) * Math.max(0, Number(item.unitRate) || 0), 0);
-  const gross = materialsSubtotal + Math.max(0, Number(q.laborCharge) || 0) + Math.max(0, Number(q.transportCharge) || 0) + Math.max(0, Number(q.additionalExpense) || 0);
-  const discount = Math.min(gross, Math.max(0, Number(q.discount) || 0));
-  const taxable = Math.max(0, gross - discount);
-  const vatAmount = Math.round((taxable * Math.max(0, Number(q.vatPercent) || 0)) / 100);
-  const grandTotal = Math.round(taxable + vatAmount);
-  const advance = Math.max(0, Number(q.advanceAmount) || 0);
-  return { materialsSubtotal, gross, discount, taxable, vatAmount, grandTotal, advance, balanceDue: Math.max(0, grandTotal - advance) };
+  return calculateExactQuoteTotals(q);
 }
 
 @Injectable({ providedIn: 'root' })
@@ -117,17 +169,47 @@ export class ErpDataService {
   readonly serviceRequests = signal<ErpServiceRequest[]>([]);
   readonly auditLogs = signal<ErpAuditLog[]>([]);
   readonly managedUsers = signal<ErpManagedUser[]>([]);
+  readonly purchaseOrders = signal<ErpPurchaseOrder[]>([]);
+  readonly leaveRequests = signal<ErpLeaveRequest[]>([]);
+  readonly aiApprovals = signal<ErpAiApproval[]>([]);
   readonly settings = signal<ErpCompanySettings>({ ...DEFAULT_SETTINGS });
 
+  readonly pendingLeavesCount = computed(() => this.leaveRequests().filter((l) => l.status === 'Pending').length);
+  readonly pendingAiApprovalsCount = computed(() => this.aiApprovals().filter((a) => a.status === 'Pending').length);
+  readonly openPoCount = computed(() => this.purchaseOrders().filter((p) => p.status === 'Draft' || p.status === 'Ordered' || p.status === 'Partially Received').length);
   readonly activeProjectsCount = computed(() => this.projects().filter((p) => p.status === 'Active').length);
+  readonly completedProjectsCount = computed(() => this.projects().filter((p) => p.status === 'Completed').length);
   readonly lowStockMaterials = computed(() => this.materials().filter((m) => m.stockQty <= m.minThreshold));
   readonly outOfStockMaterials = computed(() => this.materials().filter((m) => m.stockQty <= 0));
-  readonly totalStockValuation = computed(() => this.materials().reduce((sum, m) => sum + m.stockQty * m.unitRate, 0));
-  readonly totalIncome = computed(() => this.financeEntries().filter((e) => e.entryType === 'income' || e.entryType === 'customer_payment').reduce((sum, e) => sum + e.amount, 0));
-  readonly totalExpenses = computed(() => this.financeEntries().filter((e) => e.entryType !== 'income' && e.entryType !== 'customer_payment').reduce((sum, e) => sum + e.amount, 0));
-  readonly netCashflow = computed(() => this.totalIncome() - this.totalExpenses());
-  readonly totalPendingPayroll = computed(() => this.workers().reduce((sum, w) => sum + Math.max(0, w.pendingSalary - w.advanceBalance), 0));
+  readonly totalStockValuation = computed(() => sumMoney(this.materials().map((m) => m.stockQty * m.unitRate)));
+  readonly totalIncome = computed(() => sumMoney(this.financeEntries().filter((e) => e.entryType === 'income' || e.entryType === 'customer_payment').map((e) => e.amount)));
+  readonly totalExpenses = computed(() => sumMoney(this.financeEntries().filter((e) => e.entryType !== 'income' && e.entryType !== 'customer_payment').map((e) => e.amount)));
+  readonly netCashflow = computed(() => subMoney(this.totalIncome(), this.totalExpenses()));
+  readonly totalReceivables = computed(() => sumMoney(this.quotations().filter((q) => q.status === 'Approved' || q.status === 'Sent').map((q) => Math.max(0, subMoney(q.grandTotal, q.advanceAmount)))));
+  readonly totalSupplierPayables = computed(() => sumMoney(this.suppliers().map((s) => Math.max(0, Number(s.balanceDue) || 0))));
+  readonly totalPendingPayroll = computed(() => sumMoney(this.workers().map((w) => Math.max(0, subMoney(w.pendingSalary, w.advanceBalance)))));
   readonly pendingRequestsCount = computed(() => this.serviceRequests().filter((r) => r.status === 'Pending').length);
+  readonly draftQuotationsCount = computed(() => this.quotations().filter((q) => q.status === 'Draft' || q.status === 'Sent').length);
+
+  readonly adminLang = signal<'bn' | 'en'>(this.readSavedLang());
+  readonly isBn = computed(() => this.adminLang() === 'bn');
+
+  private readSavedLang(): 'bn' | 'en' {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const v = localStorage.getItem('se_admin_lang');
+        if (v === 'bn' || v === 'en') return v;
+      }
+    } catch { /* ignore storage restrictions */ }
+    return 'bn';
+  }
+
+  setAdminLang(lang: 'bn' | 'en') {
+    this.adminLang.set(lang);
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem('se_admin_lang', lang);
+    } catch { /* ignore */ }
+  }
 
   constructor() {
     effect(() => {
@@ -137,6 +219,7 @@ export class ErpDataService {
         this.suppliers.set([]); this.materials.set([]); this.inventoryTransactions.set([]);
         this.quotations.set([]); this.financeEntries.set([]); this.documents.set([]);
         this.serviceRequests.set([]); this.auditLogs.set([]); this.managedUsers.set([]);
+        this.purchaseOrders.set([]); this.leaveRequests.set([]); this.aiApprovals.set([]);
       }
     });
   }
@@ -184,6 +267,36 @@ export class ErpDataService {
           })))),
           safeList<ErpQuotation>('quotations').then((r) => this.quotations.set(r)),
           safeList<ErpOfficialDocument>('documents').then((r) => this.documents.set(r)),
+          safeList<ErpPurchaseOrder>('purchaseOrders', 150).then((r) => this.purchaseOrders.set(r)),
+          safeList<ErpLeaveRequest>('leaveRequests', 150).then((r) => this.leaveRequests.set(r)),
+        );
+      } else if (role === 'worker') {
+        const uid = this.fb.profile()?.uid;
+        if (uid) {
+          tasks.push(
+            safeList<ErpLeaveRequest>('leaveRequests', 100).then((rows) =>
+              this.leaveRequests.set(rows.filter((l) => l.workerUid === uid)),
+            ),
+          );
+        }
+      }
+      if (isAdmin || role === 'manager') {
+        tasks.push(
+          safeList<Record<string, unknown>>('aiApprovals', 100).then((rows) =>
+            this.aiApprovals.set(rows.map((r) => ({
+              id: String(r['id'] || ''),
+              kind: (r['kind'] as ErpAiApproval['kind']) || 'quotation_draft',
+              title: String(r['title'] || ''),
+              summary: String(r['summary'] || ''),
+              payloadJson: String(r['payloadJson'] || '{}'),
+              status: (r['status'] as ErpAiApproval['status']) || 'Pending',
+              requestedBy: String(r['requestedBy'] || ''),
+              requestedByName: String(r['requestedByName'] || ''),
+              reviewedBy: String(r['reviewedBy'] || ''),
+              reviewNote: String(r['reviewNote'] || ''),
+              createdAtLabel: this.fmt(r['createdAt']),
+            }))),
+          ),
         );
       }
       if (isAdmin || role === 'manager' || role === 'supervisor') tasks.push(safeList<ErpServiceRequest>('serviceRequests').then((r) => this.serviceRequests.set(r)));
@@ -401,6 +514,238 @@ export class ErpDataService {
     await this.writeAudit('ATTENDANCE', 'attendance', id, `${payload.workerName} (${payload.status})`); await this.refreshAll(); return id;
   }
 
+  async markAllWorkersPresent(date: string, defaultProjectId?: string): Promise<number> {
+    const db = this.fb.db, p = this.fb.profile();
+    if (!db || !p) throw new Error('Not signed in');
+    const safeDate = date.slice(0, 20);
+    const existingIds = new Set(this.attendance().filter((a) => a.date === safeDate).map((a) => a.workerId));
+    const targets = this.workers().filter((w) => w.status === 'Active' && !existingIds.has(w.id));
+    if (targets.length === 0) return 0;
+    const defaultProjName = defaultProjectId ? (this.projects().find((pr) => pr.id === defaultProjectId)?.name || '') : '';
+    const batch = writeBatch(db);
+    for (const w of targets.slice(0, 200)) {
+      const attId = `ATT-${safeDate.replace(/[^0-9-]/g, '')}-${w.id}`.slice(0, 120);
+      const projId = defaultProjectId || w.assignedProjectId || '';
+      const projName = (defaultProjectId ? defaultProjName : w.assignedProjectName || '').slice(0, 160);
+      batch.set(doc(db, 'attendance', attId), {
+        date: safeDate,
+        workerId: w.id,
+        workerName: w.name.slice(0, 140),
+        projectId: projId,
+        projectName: projName,
+        status: 'Present',
+        overtimeHours: 0,
+        wageCalculated: Math.max(0, Number(w.dailyWage) || 0),
+        notes: 'Bulk mark present',
+        recordedBy: p.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    batch.set(doc(db, 'auditLogs', makeId('AUD')), {
+      actorUid: p.uid, actorEmail: p.email, actorRole: p.role,
+      action: 'ATTENDANCE_BULK', module: 'attendance', targetId: safeDate,
+      summary: `Marked ${targets.length} active workers Present for ${safeDate}`,
+      createdAt: serverTimestamp(),
+    });
+    try {
+      await batch.commit();
+    } catch (err) {
+      this.fb.handleFirestoreError(err, OperationType.WRITE, 'attendance');
+    }
+    await this.refreshAll();
+    return targets.length;
+  }
+
+  async issueWorkerAdvance(input: {
+    worker: ErpWorker;
+    amount: number;
+    date: string;
+    paymentMethod: ErpFinanceEntry['paymentMethod'];
+    note?: string;
+  }): Promise<string> {
+    const db = this.fb.db, p = this.fb.profile();
+    if (!db || !p) throw new Error('Not signed in');
+    const amount = Math.max(0, Number(input.amount) || 0);
+    if (amount <= 0) throw new Error('Advance amount must be > 0');
+    const finId = makeId('FIN');
+    const refNo = `SE-ADV-${Date.now().toString().slice(-6)}`;
+    const nextAdvance = Math.max(0, (Number(input.worker.advanceBalance) || 0) + amount);
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'financeEntries', finId), {
+      refNo,
+      entryType: 'worker_advance',
+      category: 'Worker Advance',
+      amount,
+      date: input.date.slice(0, 32),
+      projectId: input.worker.assignedProjectId || '',
+      projectName: (input.worker.assignedProjectName || '').slice(0, 160),
+      partyName: input.worker.name.slice(0, 160),
+      paymentMethod: input.paymentMethod,
+      description: (input.note || `Advance issued to ${input.worker.name} (${input.worker.employeeCode})`).slice(0, 1000),
+      createdBy: p.uid,
+      createdAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'workers', input.worker.id), {
+      advanceBalance: nextAdvance,
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(db, 'auditLogs', makeId('AUD')), {
+      actorUid: p.uid, actorEmail: p.email, actorRole: p.role,
+      action: 'WORKER_ADVANCE', module: 'workers', targetId: input.worker.id,
+      summary: `Advance ৳${amount} to ${input.worker.name} (${refNo})`,
+      createdAt: serverTimestamp(),
+    });
+    try {
+      await batch.commit();
+    } catch (err) {
+      this.fb.handleFirestoreError(err, OperationType.WRITE, `workers/${input.worker.id}`);
+    }
+    await this.refreshAll();
+    return refNo;
+  }
+
+  async payWorkerMonthlySalary(input: {
+    worker: ErpWorker;
+    month: string;
+    grossEarned: number;
+    advanceDeduct: number;
+    paymentMethod: ErpFinanceEntry['paymentMethod'];
+    date: string;
+    note?: string;
+  }): Promise<{ refNo: string; netPaid: number; nextAdvance: number }> {
+    const db = this.fb.db, p = this.fb.profile();
+    if (!db || !p) throw new Error('Not signed in');
+    const gross = Math.max(0, Math.round(Number(input.grossEarned) || 0));
+    const currentAdv = Math.max(0, Number(input.worker.advanceBalance) || 0);
+    const deduct = Math.min(currentAdv, gross, Math.max(0, Math.round(Number(input.advanceDeduct) || 0)));
+    const netPaid = Math.max(0, gross - deduct);
+    const nextAdvance = Math.max(0, currentAdv - deduct);
+    const nextPending = Math.max(0, (Number(input.worker.pendingSalary) || 0) - gross);
+    const finId = makeId('FIN');
+    const refNo = `SE-PAY-${input.month.replace(/[^0-9]/g, '')}-${Date.now().toString().slice(-4)}`;
+    const desc = (input.note?.trim() || `Payroll ${input.month}: ${input.worker.name} | Gross ৳${gross}, Advance Deducted ৳${deduct}, Net Paid ৳${netPaid}`).slice(0, 1000);
+
+    const batch = writeBatch(db);
+    if (netPaid > 0) {
+      batch.set(doc(db, 'financeEntries', finId), {
+        refNo,
+        entryType: 'worker_payroll',
+        category: `Monthly Payroll (${input.month})`,
+        amount: netPaid,
+        date: input.date.slice(0, 32),
+        projectId: input.worker.assignedProjectId || '',
+        projectName: (input.worker.assignedProjectName || '').slice(0, 160),
+        partyName: input.worker.name.slice(0, 160),
+        paymentMethod: input.paymentMethod,
+        description: desc,
+        createdBy: p.uid,
+        createdAt: serverTimestamp(),
+      });
+    }
+    batch.update(doc(db, 'workers', input.worker.id), {
+      advanceBalance: nextAdvance,
+      pendingSalary: nextPending,
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(db, 'auditLogs', makeId('AUD')), {
+      actorUid: p.uid, actorEmail: p.email, actorRole: p.role,
+      action: 'PAYROLL_PAID', module: 'attendance', targetId: input.worker.id,
+      summary: `${input.worker.name} (${input.month}): Gross ৳${gross}, Deduct ৳${deduct}, Net ৳${netPaid}`,
+      createdAt: serverTimestamp(),
+    });
+    try {
+      await batch.commit();
+    } catch (err) {
+      this.fb.handleFirestoreError(err, OperationType.WRITE, `financeEntries/${finId}`);
+    }
+    await this.refreshAll();
+    return { refNo, netPaid, nextAdvance };
+  }
+
+  async recordQuotationPaymentAndReceipt(input: {
+    quotation: ErpQuotation;
+    amount: number;
+    paymentMethod: ErpFinanceEntry['paymentMethod'];
+    date: string;
+    note?: string;
+  }): Promise<{ receipt: ErpOfficialDocument; newAdvance: number; newBalance: number; finRefNo: string }> {
+    const db = this.fb.db, p = this.fb.profile();
+    if (!db || !p) throw new Error('Not signed in');
+    const amount = Math.max(0, Math.round(Number(input.amount) || 0));
+    if (amount <= 0) throw new Error('Payment amount must be > 0');
+    const q = input.quotation;
+    const prevAdvance = Math.max(0, Number(q.advanceAmount) || 0);
+    const newAdvance = Math.min(Math.max(q.grandTotal, prevAdvance + amount), prevAdvance + amount);
+    const newBalance = Math.max(0, q.grandTotal - newAdvance);
+    const issuedAt = input.date.slice(0, 10);
+    const finId = makeId('FIN');
+    const finRefNo = `SE-RCP-${Date.now().toString().slice(-6)}`;
+    const safeRef = finRefNo.slice(0, 60);
+    const docStatus: OfficialDocStatus = newBalance <= 0 ? 'Paid' : 'Approved';
+    const checksum = computeDocChecksum(safeRef, 'Payment Receipt', issuedAt);
+    const title = `Payment Receipt for ${q.title} (${q.refNo})`.slice(0, 200);
+
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'financeEntries', finId), {
+      refNo: finRefNo,
+      entryType: 'customer_payment',
+      category: 'Quotation Payment',
+      amount,
+      date: issuedAt,
+      projectId: q.projectId || '',
+      projectName: (q.projectName || '').slice(0, 160),
+      partyName: q.customerName.slice(0, 160),
+      paymentMethod: input.paymentMethod,
+      description: (input.note?.trim() || `Payment against ${q.refNo} (${input.paymentMethod})`).slice(0, 1000),
+      createdBy: p.uid,
+      createdAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'quotations', q.id), {
+      advanceAmount: newAdvance,
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(db, 'documents', safeRef), {
+      refNo: safeRef,
+      docType: 'Payment Receipt',
+      title,
+      partyName: q.customerName.slice(0, 160),
+      projectName: (q.projectName || '').slice(0, 160),
+      amount,
+      status: docStatus,
+      issuedAt,
+      checksum,
+      issuedBy: p.uid,
+      createdAt: serverTimestamp(),
+    });
+    batch.set(doc(db, 'publicDocVerify', safeRef), {
+      refNo: safeRef,
+      docType: 'Payment Receipt',
+      company: 'SOHEL ENTERPRISE',
+      issuedAt,
+      status: docStatus,
+      checksum,
+    });
+    batch.set(doc(db, 'auditLogs', makeId('AUD')), {
+      actorUid: p.uid, actorEmail: p.email, actorRole: p.role,
+      action: 'QUO_PAYMENT_RECEIPT', module: 'quotations', targetId: q.id,
+      summary: `Received ৳${amount} (${input.paymentMethod}) for ${q.refNo}, Receipt ${safeRef}`,
+      createdAt: serverTimestamp(),
+    });
+    try {
+      await batch.commit();
+    } catch (err) {
+      this.fb.handleFirestoreError(err, OperationType.WRITE, `quotations/${q.id}`);
+    }
+    await this.refreshAll();
+    const receipt: ErpOfficialDocument = {
+      id: safeRef, refNo: safeRef, docType: 'Payment Receipt', title,
+      partyName: q.customerName, projectName: q.projectName || '', amount,
+      status: docStatus, issuedAt, checksum, issuedBy: p.uid,
+    };
+    return { receipt, newAdvance, newBalance, finRefNo };
+  }
+
   async saveSupplier(s: Omit<ErpSupplier, 'id' | 'createdBy'> & { id?: string }): Promise<string> {
     const db = this.fb.db, uid = this.fb.profile()?.uid;
     if (!db || !uid) throw new Error('Not signed in');
@@ -452,6 +797,180 @@ export class ErpDataService {
       this.fb.handleFirestoreError(err, OperationType.WRITE, `inventoryTransactions/${txId}`);
     }
     await this.writeAudit('STOCK_TX', 'materials', input.material.id, `${input.txType}: ${delta} ${input.material.unit}`);
+    await this.refreshAll();
+  }
+
+  async createPurchaseOrder(input: {
+    supplier: ErpSupplier;
+    projectId?: string;
+    projectName?: string;
+    items: PurchaseOrderLine[];
+    notes?: string;
+  }): Promise<string> {
+    const db = this.fb.db, uid = this.fb.profile()?.uid;
+    if (!db || !uid) throw new Error('Not signed in');
+    const id = makeId('PO');
+    const poNo = `SE-PO-${Date.now().toString().slice(-6)}`;
+    const totalAmount = sumMoney(input.items.map((it) => Math.max(0, it.orderedQty) * Math.max(0, it.unitRate)));
+    await setDoc(doc(db, 'purchaseOrders', id), {
+      poNo,
+      supplierId: input.supplier.id,
+      supplierName: input.supplier.name.slice(0, 160),
+      projectId: input.projectId || '',
+      projectName: (input.projectName || '').slice(0, 160),
+      items: input.items.slice(0, 100),
+      grnHistory: [],
+      totalAmount,
+      receivedAmount: 0,
+      status: 'Ordered',
+      notes: (input.notes || '').slice(0, 1000),
+      createdBy: uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await this.writeAudit('CREATE_PO', 'purchaseOrders', id, `${poNo} · ${input.supplier.name} · BDT ${totalAmount}`);
+    await this.refreshAll();
+    return poNo;
+  }
+
+  async receiveGrn(po: ErpPurchaseOrder, note = ''): Promise<string> {
+    const db = this.fb.db, p = this.fb.profile();
+    if (!db || !p) throw new Error('Not signed in');
+    const grnNo = `GRN-${Date.now().toString().slice(-6)}`;
+    const batch = writeBatch(db);
+    let grnValue = 0;
+    const updatedItems = po.items.map((it) => {
+      const pendingQty = Math.max(0, it.orderedQty - it.receivedQty);
+      if (pendingQty <= 0) return it;
+      const lineValue = Math.max(0, pendingQty * it.unitRate);
+      grnValue = addMoney(grnValue, lineValue);
+      const mat = this.materials().find((m) => m.id === it.materialId);
+      if (mat) {
+        const txId = makeId('ITX');
+        batch.set(doc(db, 'inventoryTransactions', txId), {
+          materialId: mat.id,
+          materialName: mat.name.slice(0, 180),
+          txType: 'purchase',
+          quantityDelta: pendingQty,
+          unitRate: it.unitRate,
+          projectId: po.projectId || '',
+          projectName: (po.projectName || `${po.poNo} / ${grnNo}`).slice(0, 160),
+          supplierId: po.supplierId,
+          note: `${grnNo} (${po.poNo}) ${note}`.trim().slice(0, 400),
+          recordedBy: p.uid,
+          createdAt: serverTimestamp(),
+        });
+        batch.update(doc(db, 'materials', mat.id), {
+          stockQty: Math.max(0, mat.stockQty + pendingQty),
+          unitRate: it.unitRate > 0 ? roundMoney(it.unitRate) : mat.unitRate,
+          supplierId: po.supplierId,
+          supplierName: po.supplierName.slice(0, 140),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      return { ...it, receivedQty: it.orderedQty };
+    });
+
+    const sup = this.suppliers().find((s) => s.id === po.supplierId);
+    if (sup && grnValue > 0) {
+      batch.update(doc(db, 'suppliers', sup.id), {
+        balanceDue: addMoney(sup.balanceDue, grnValue),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    const newGrn: GrnEntry = {
+      grnNo,
+      date: new Date().toISOString().slice(0, 10),
+      receivedBy: p.displayName || p.email,
+      totalValue: grnValue,
+      note: note.trim().slice(0, 200),
+    };
+    batch.update(doc(db, 'purchaseOrders', po.id), {
+      items: updatedItems,
+      grnHistory: [newGrn, ...(po.grnHistory || [])].slice(0, 50),
+      receivedAmount: addMoney(po.receivedAmount || 0, grnValue),
+      status: 'Received',
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+    await this.writeAudit('RECEIVE_GRN', 'purchaseOrders', po.id, `${grnNo} for ${po.poNo} · BDT ${grnValue}`);
+    await this.refreshAll();
+    return grnNo;
+  }
+
+  async submitLeaveRequest(input: { dateFrom: string; dateTo: string; reason: string; workerId?: string }): Promise<string> {
+    const db = this.fb.db, p = this.fb.profile();
+    if (!db || !p) throw new Error('Not signed in');
+    const id = makeId('LVR');
+    const d1 = new Date(input.dateFrom).getTime();
+    const d2 = new Date(input.dateTo).getTime();
+    const days = Number.isFinite(d1) && Number.isFinite(d2) && d2 >= d1 ? Math.max(1, Math.round((d2 - d1) / 86400_000) + 1) : 1;
+    await setDoc(doc(db, 'leaveRequests', id), {
+      workerUid: p.uid,
+      workerId: input.workerId || '',
+      workerName: (p.displayName || p.email).slice(0, 140),
+      dateFrom: input.dateFrom.slice(0, 20),
+      dateTo: input.dateTo.slice(0, 20),
+      days,
+      reason: input.reason.trim().slice(0, 500),
+      status: 'Pending',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await this.writeAudit('LEAVE_REQ', 'leaveRequests', id, `${p.displayName}: ${days} day(s)`);
+    await this.refreshAll();
+    return id;
+  }
+
+  async reviewLeaveRequest(req: ErpLeaveRequest, status: 'Approved' | 'Rejected', reviewNote = '') {
+    const db = this.fb.db, p = this.fb.profile();
+    if (!db || !p) throw new Error('Not signed in');
+    await updateDoc(doc(db, 'leaveRequests', req.id), {
+      status,
+      reviewedBy: (p.displayName || p.email).slice(0, 140),
+      reviewNote: reviewNote.trim().slice(0, 300),
+      updatedAt: serverTimestamp(),
+    });
+    await this.writeAudit(`LEAVE_${status.toUpperCase()}`, 'leaveRequests', req.id, `${req.workerName} (${req.dateFrom}–${req.dateTo})`);
+    await this.refreshAll();
+  }
+
+  async submitAiApproval(input: {
+    kind: ErpAiApproval['kind'];
+    title: string;
+    summary: string;
+    payload: Record<string, unknown>;
+  }): Promise<string> {
+    const db = this.fb.db, p = this.fb.profile();
+    if (!db || !p) throw new Error('Not signed in');
+    const id = makeId('AIA');
+    await setDoc(doc(db, 'aiApprovals', id), {
+      kind: input.kind,
+      title: input.title.trim().slice(0, 180),
+      summary: input.summary.trim().slice(0, 600),
+      payloadJson: JSON.stringify(input.payload || {}).slice(0, 8000),
+      status: 'Pending',
+      requestedBy: p.uid,
+      requestedByName: (p.displayName || p.email).slice(0, 140),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await this.writeAudit('AI_PROPOSAL', 'aiApprovals', id, input.title);
+    await this.refreshAll();
+    return id;
+  }
+
+  async reviewAiApproval(item: ErpAiApproval, status: 'Approved' | 'Rejected', reviewNote = '') {
+    const db = this.fb.db, p = this.fb.profile();
+    if (!db || !p) throw new Error('Not signed in');
+    await updateDoc(doc(db, 'aiApprovals', item.id), {
+      status,
+      reviewedBy: (p.displayName || p.email).slice(0, 140),
+      reviewNote: reviewNote.trim().slice(0, 400),
+      updatedAt: serverTimestamp(),
+    });
+    await this.writeAudit(`AI_${status.toUpperCase()}`, 'aiApprovals', item.id, item.title);
     await this.refreshAll();
   }
 
@@ -676,16 +1195,27 @@ export class ErpDataService {
     await this.writeAudit('DELETE', 'quotations', id, id); await this.refreshAll();
   }
 
-  async addFinanceEntry(entry: Omit<ErpFinanceEntry, 'id' | 'createdBy' | 'refNo'>): Promise<string> {
+  async addFinanceEntry(entry: Omit<ErpFinanceEntry, 'id' | 'createdBy' | 'refNo'>, idempotencyKey?: string): Promise<string> {
     const db = this.fb.db, uid = this.fb.profile()?.uid;
     if (!db || !uid) throw new Error('Not signed in');
-    const id = makeId('FIN'), refNo = `SE-F-${Date.now().toString().slice(-6)}`;
+    const id = idempotencyKey ? sanitizeIdempotencyId(idempotencyKey) : makeId('FIN');
+    const safeAmount = Math.max(0, roundMoney(entry.amount));
+    const docRef = doc(db, 'financeEntries', id);
+    if (idempotencyKey) {
+      const existing = await getDoc(docRef);
+      if (existing.exists()) {
+        return String(existing.data()['refNo'] || id);
+      }
+    }
+    const refNo = `SE-F-${Date.now().toString().slice(-6)}`;
     try {
-      await setDoc(doc(db, 'financeEntries', id), { refNo, entryType: entry.entryType, category: entry.category.trim().slice(0, 100), amount: Math.max(0, Number(entry.amount) || 0), date: entry.date.slice(0, 32), projectId: entry.projectId || '', projectName: (entry.projectName || '').slice(0, 160), partyName: (entry.partyName || '').slice(0, 160), paymentMethod: entry.paymentMethod, description: (entry.description || '').slice(0, 1000), createdBy: uid, createdAt: serverTimestamp() });
+      await setDoc(docRef, { refNo, entryType: entry.entryType, category: entry.category.trim().slice(0, 100), amount: safeAmount, date: entry.date.slice(0, 32), projectId: entry.projectId || '', projectName: (entry.projectName || '').slice(0, 160), partyName: (entry.partyName || '').slice(0, 160), paymentMethod: entry.paymentMethod, description: (entry.description || '').slice(0, 1000), createdBy: uid, createdAt: serverTimestamp() });
     } catch (err) {
       this.fb.handleFirestoreError(err, OperationType.CREATE, `financeEntries/${id}`);
     }
-    await this.writeAudit('FINANCE', 'financeEntries', id, `${entry.entryType} BDT ${entry.amount}`); await this.refreshAll(); return refNo;
+    await this.writeAudit('FINANCE', 'financeEntries', id, `${entry.entryType} BDT ${addMoney(safeAmount, 0).toFixed(2)}`);
+    await this.refreshAll();
+    return refNo;
   }
 
   async deleteFinanceEntry(id: string) {

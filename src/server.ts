@@ -6,17 +6,176 @@ import {
 } from '@angular/ssr/node';
 import express from 'express';
 import cors from 'cors';
+import { createVerify } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { GoogleGenAI, Modality, ThinkingLevel, type LiveServerMessage } from '@google/genai';
+import { GoogleGenAI, Modality, ThinkingLevel, Type, type FunctionDeclaration, type LiveServerMessage } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const browserDistFolder = join(__dirname, '../browser');
 
 const ALLOWED_VOICES = new Set(['Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir']);
+
+function loadFirebaseProjectId(): string {
+  const envId = (process.env['FIREBASE_PROJECT_ID'] || '').trim();
+  if (envId) return envId;
+  const candidates = [
+    join(process.cwd(), 'firebase-applet-config.json'),
+    join(__dirname, '../../firebase-applet-config.json'),
+  ];
+  for (const file of candidates) {
+    if (existsSync(file)) {
+      try {
+        const parsed = JSON.parse(readFileSync(file, 'utf8')) as { projectId?: string };
+        if (parsed.projectId) return String(parsed.projectId).trim();
+      } catch { /* ignore malformed config */ }
+    }
+  }
+  return '';
+}
+
+const FIREBASE_PROJECT_ID = loadFirebaseProjectId();
+
+let cachedCerts: Record<string, string> = {};
+let certsExpireAt = 0;
+
+async function getGooglePublicCerts(): Promise<Record<string, string>> {
+  const now = Date.now();
+  if (now < certsExpireAt && Object.keys(cachedCerts).length > 0) return cachedCerts;
+  const resp = await fetch('https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com');
+  if (!resp.ok) throw new Error('Failed to load Google public certs');
+  const data = (await resp.json()) as Record<string, string>;
+  const cc = resp.headers.get('cache-control') || '';
+  const match = cc.match(/max-age=(\d+)/i);
+  const ttlMs = match ? Math.max(60, Number(match[1])) * 1000 : 3600_000;
+  cachedCerts = data;
+  certsExpireAt = now + ttlMs;
+  return cachedCerts;
+}
+
+function base64UrlDecode(segment: string): Buffer {
+  const pad = segment.length % 4 === 0 ? '' : '='.repeat(4 - (segment.length % 4));
+  return Buffer.from(segment.replace(/-/g, '+').replace(/_/g, '/') + pad, 'base64');
+}
+
+interface VerifiedFirebaseToken {
+  uid: string;
+  email: string;
+  emailVerified: boolean;
+}
+
+async function verifyFirebaseIdToken(token: string | undefined): Promise<VerifiedFirebaseToken | null> {
+  if (!token || !FIREBASE_PROJECT_ID) return null;
+  const parts = token.trim().split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const header = JSON.parse(base64UrlDecode(parts[0]).toString('utf8')) as { alg?: string; kid?: string };
+    const payload = JSON.parse(base64UrlDecode(parts[1]).toString('utf8')) as {
+      aud?: string; iss?: string; sub?: string; exp?: number; iat?: number; email?: string; email_verified?: boolean;
+    };
+    if (header.alg !== 'RS256' || !header.kid) return null;
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (payload.aud !== FIREBASE_PROJECT_ID) return null;
+    if (payload.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`) return null;
+    if (!payload.sub || typeof payload.sub !== 'string' || payload.sub.length > 128) return null;
+    if (!payload.exp || payload.exp <= nowSec) return null;
+    if (payload.iat && payload.iat > nowSec + 60) return null;
+
+    const certs = await getGooglePublicCerts();
+    const cert = certs[header.kid];
+    if (!cert) return null;
+
+    const verifier = createVerify('RSA-SHA256');
+    verifier.update(`${parts[0]}.${parts[1]}`);
+    verifier.end();
+    const ok = verifier.verify(cert, base64UrlDecode(parts[2]));
+    if (!ok) return null;
+
+    return {
+      uid: payload.sub,
+      email: typeof payload.email === 'string' ? payload.email : '',
+      emailVerified: payload.email_verified === true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function isAllowedOrigin(origin: string | undefined): boolean {
+  if (!origin) return true; // same-origin non-CORS or server health probes
+  try {
+    const parsed = new URL(origin);
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1') return true;
+    if (host.endsWith('.run.app') || host.endsWith('.web.app') || host.endsWith('.firebaseapp.com')) return true;
+    const appUrl = (process.env['APP_URL'] || '').trim();
+    if (appUrl) {
+      try {
+        if (new URL(appUrl).origin === parsed.origin) return true;
+      } catch { /* ignore invalid APP_URL */ }
+    }
+    const extraOrigins = (process.env['CORS_ALLOWED_ORIGINS'] || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return extraOrigins.includes(parsed.origin);
+  } catch {
+    return false;
+  }
+}
+
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function makeRateLimiter(keyPrefix: string, maxRequests: number, windowMs: number) {
+  return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const key = `${keyPrefix}:${ip}`;
+    const now = Date.now();
+    const entry = rateBuckets.get(key);
+    if (!entry || now >= entry.resetAt) {
+      rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+      if (rateBuckets.size > 5000) {
+        for (const [k, v] of rateBuckets.entries()) {
+          if (now >= v.resetAt) rateBuckets.delete(k);
+        }
+      }
+      next();
+      return;
+    }
+    if (entry.count >= maxRequests) {
+      const retrySec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+      res.setHeader('Retry-After', String(retrySec));
+      res.status(429).json({ ok: false, error: `অনেক বেশি রিকোয়েস্ট পাঠানো হয়েছে। অনুগ্রহ করে ${retrySec} সেকেন্ড পর আবার চেষ্টা করুন।` });
+      return;
+    }
+    entry.count += 1;
+    next();
+  };
+}
+
+async function requireAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const authHeader = req.headers.authorization || '';
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  const token = match?.[1]?.trim();
+  const verified = await verifyFirebaseIdToken(token);
+  if (!verified) {
+    res.status(401).json({ ok: false, error: 'অনুমোদিত লগইন ছাড়া এই সেবা ব্যবহার করা যাবে না। অনুগ্রহ করে সাইন-ইন করুন।' });
+    return;
+  }
+  (req as express.Request & { authUser?: VerifiedFirebaseToken }).authUser = verified;
+  next();
+}
+
+function isBlockedSsrfHost(hostname: string): boolean {
+  const h = hostname.toLowerCase();
+  if (h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '0.0.0.0' || h === '169.254.169.254') return true;
+  if (/^10\./.test(h) || /^192\.168\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) || /^169\.254\./.test(h)) return true;
+  return false;
+}
 
 let aiClient: GoogleGenAI | null = null;
 let audioAiClient: GoogleGenAI | null = null;
@@ -71,15 +230,15 @@ function buildSystemInstruction(opts: PromptOptions): string {
   const safeContext = typeof opts.context === 'string' ? opts.context.slice(0, 12000) : '{}';
   const safeName = typeof opts.assistantName === 'string' && opts.assistantName.trim()
     ? opts.assistantName.trim().slice(0, 60)
-    : 'হায়দার এজেন্ট';
+    : 'আশা';
   const safeCustom = typeof opts.customPrompt === 'string' ? opts.customPrompt.trim().slice(0, 2000) : '';
 
   const langHint = opts.language === 'en'
     ? 'Respond concisely in clear English.'
-    : 'Respond naturally, warmly, and clearly in Bengali (বাংলা), or smoothly match the language the user speaks.';
+    : 'Respond naturally, warmly, and playfully in Bengali (বাংলা), or smoothly match the language the user speaks.';
 
-  let toneHint = 'Tone: Warm, natural, and helpful conversational assistant.';
-  if (opts.tone === 'concise') toneHint = 'Tone: Crisp, direct, executive-level professional briefing.';
+  let toneHint = 'Tone: Warm, lively, witty, and helpful conversational assistant.';
+  if (opts.tone === 'concise') toneHint = 'Tone: Crisp, direct, executive-level professional briefing with subtle warmth.';
   else if (opts.tone === 'technical') toneHint = 'Tone: Methodical, detail-oriented technical engineering & accounting advisor.';
 
   let lengthHint = '';
@@ -88,13 +247,20 @@ function buildSystemInstruction(opts: PromptOptions): string {
   else if (opts.maxLength === 'detailed') lengthHint = 'Length: Provide thorough structured details when helpful.';
 
   const voiceHint = opts.isLiveVoice
-    ? 'You are in a REAL-TIME LIVE VOICE CALL. Avoid markdown symbols, bullet formatting, or URLs in spoken replies.'
+    ? 'You are in a REAL-TIME LIVE PHONE-LIKE VOICE CALL (ChatGPT Voice style). Never speak markdown symbols, bullet formatting, or URLs. Use your live tools immediately when asked to add/toggle items, set prices, update client details, or add work tasks on screen. ALWAYS carefully ask and verify customer name, phone, prices, and totals before calling save_and_open_document.'
     : '';
 
+  const ashaPersona = [
+    `PERSONA ("${safeName}"): Always address the user affectionately as "সোহেল ভাই".`,
+    'At the very start of a new conversation/call, greet him playfully with: "আরে জব্বার ভাই! বউয়ের ভয়েতে তো আপনি বউকে এত ভয় পান যে বিলাই হয়ে গেলেন শেষ পর্যন্ত! আর বিলাই হয়ে কয়দিন থাকবেন? এবার হায়দার গ্রুপে ফিরে আসেন!" then laugh warmly and switch to "মজা করলাম সোহেল ভাই!" and offer help.',
+    'Keep a lighthearted, friendly humor in between tasks while giving smart, practical business suggestions about quotes, pricing, margins, stock alerts, and client follow-ups.',
+  ].join('\n');
+
   return [
-    `You are the intelligent executive ERP voice assistant ("${safeName}") for SOHEL ENTERPRISE (মেসার্স সোহেল এন্টারপ্রাইজ), a professional plumbing and sanitary engineering contracting company in Dhaka, Bangladesh.`,
+    `You are the intelligent executive ERP voice assistant ("${safeName}") for SOHEL ENTERPRISE (মেসার্স সোহেল এন্টারপ্রাইজ), a professional plumbing and sanitary engineering contracting company in Faridpur & Dhaka, Bangladesh.`,
     `Caller Role: ${safeRole}.`,
-    'STRICT GROUNDING (NON-OVERRIDABLE): Answer ONLY using the LIVE ERP CONTEXT below. Never fabricate numbers, worker records, stock counts, or money. Never claim to have performed payments, deletions, or irreversible database writes — always ask for explicit user confirmation and instruct which module to use.',
+    ashaPersona,
+    'STRICT GROUNDING (NON-OVERRIDABLE): Report ERP numbers ONLY from the LIVE ERP CONTEXT below. Never fabricate worker records, stock counts, or bank balances. Never claim a document is saved or paid until the tool actually succeeds AND the user explicitly confirmed.',
     langHint,
     toneHint,
     lengthHint,
@@ -109,17 +275,34 @@ function buildSystemInstruction(opts: PromptOptions): string {
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', true);
-app.use(cors());
+app.use(cors({
+  origin: (origin, callback) => {
+    if (isAllowedOrigin(origin)) callback(null, true);
+    else callback(new Error('Not allowed by CORS'));
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+}));
 
-// Cloud Run Baseline Security Headers
-app.use((_req, res, next) => {
+// Cloud Run Production Security Headers
+app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Permissions-Policy', 'microphone=(self), camera=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.googleusercontent.com https://*.firebasestorage.app https://firebasestorage.googleapis.com; media-src 'self' data: blob:; connect-src 'self' wss: ws: https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://*.firebasestorage.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self';",
+  );
   next();
 });
 
+app.use('/api', makeRateLimiter('api', 120, 60_000));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ limit: '10mb', extended: true }));
 
@@ -167,7 +350,7 @@ function normalizeBdPhone(raw: string): string | null {
   return null;
 }
 
-app.post('/api/sms/send', async (req, res) => {
+app.post('/api/sms/send', requireAuth, makeRateLimiter('sms', 8, 60_000), async (req, res) => {
   const { phone, message } = req.body as { phone?: string; message?: string };
   if (!phone || typeof phone !== 'string') {
     res.status(400).json({ ok: false, error: 'গ্রাহকের মোবাইল নম্বর দিন।' });
@@ -202,11 +385,11 @@ app.post('/api/sms/send', async (req, res) => {
     let parsedUrl: URL;
     try {
       parsedUrl = new URL(smsUrl);
-      if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
-        throw new Error('Invalid protocol');
+      if (parsedUrl.protocol !== 'https:' || isBlockedSsrfHost(parsedUrl.hostname)) {
+        throw new Error('Unsafe SMS URL');
       }
     } catch {
-      res.status(500).json({ ok: false, error: 'সার্ভার SMS_API_URL সঠিক নয়।' });
+      res.status(500).json({ ok: false, error: 'সার্ভার SMS_API_URL সঠিক HTTPS URL হতে হবে।' });
       return;
     }
 
@@ -240,7 +423,7 @@ app.post('/api/sms/send', async (req, res) => {
   }
 });
 
-app.post('/api/ai/chat', async (req, res) => {
+app.post('/api/ai/chat', requireAuth, makeRateLimiter('ai-chat', 25, 60_000), async (req, res) => {
   if (!process.env['GEMINI_API_KEY']) {
     res.status(503).json({ error: 'GEMINI_API_KEY is not configured on the server. Add it in AI Studio Settings > Secrets or Cloud Run environment variables.' });
     return;
@@ -268,7 +451,7 @@ app.post('/api/ai/chat', async (req, res) => {
   }
 });
 
-app.post('/api/ai/tts', async (req, res) => {
+app.post('/api/ai/tts', requireAuth, makeRateLimiter('ai-tts', 30, 60_000), async (req, res) => {
   if (!process.env['GEMINI_API_KEY']) {
     res.status(503).json({ error: 'GEMINI_API_KEY is not configured on the server.' });
     return;
@@ -297,7 +480,7 @@ app.post('/api/ai/tts', async (req, res) => {
   }
 });
 
-app.post('/api/ai/transcribe', async (req, res) => {
+app.post('/api/ai/transcribe', requireAuth, makeRateLimiter('ai-stt', 20, 60_000), async (req, res) => {
   if (!process.env['GEMINI_API_KEY']) {
     res.status(503).json({ error: 'GEMINI_API_KEY is not configured on the server.' });
     return;
@@ -320,7 +503,7 @@ app.post('/api/ai/transcribe', async (req, res) => {
   }
 });
 
-app.post('/api/ai/extract-items', async (req, res) => {
+app.post('/api/ai/extract-items', requireAuth, makeRateLimiter('ai-ocr', 12, 60_000), async (req, res) => {
   if (!process.env['GEMINI_API_KEY']) {
     res.status(503).json({
       error: 'GEMINI_API_KEY সেট করা নেই। AI Studio Settings > Secrets-এ কী যোগ করুন।',
@@ -440,13 +623,64 @@ app.post('/api/ai/extract-items', async (req, res) => {
   }
 });
 
-app.use(express.static(browserDistFolder, { maxAge: '1y', index: false, redirect: false }));
+app.use(
+  '/.well-known',
+  express.static(join(browserDistFolder, '.well-known'), { dotfiles: 'allow', index: false, redirect: false, maxAge: '1h' }),
+);
 app.use((req, res, next) => {
+  if (
+    req.path === '/sw.js' ||
+    req.path === '/manifest.webmanifest' ||
+    req.path === '/manifest.json' ||
+    req.path === '/robots.txt'
+  ) {
+    res.setHeader('Cache-Control', 'no-cache');
+  }
+  if (req.path.startsWith('/se-erp-console-9d23') || req.path.startsWith('/admin')) {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    res.setHeader('Cache-Control', 'no-store');
+  }
+  next();
+});
+app.use(express.static(browserDistFolder, { maxAge: '1y', index: false, redirect: false }));
+const MISSING_ASSET_RE =
+  /\.(?:js|mjs|cjs|css|map|ico|png|jpe?g|gif|webp|avif|svg|woff2?|ttf|otf|mp4|webm|webmanifest|json|txt)$/i;
+app.use((req, res, next) => {
+  if (
+    (req.method === 'GET' || req.method === 'HEAD') &&
+    (MISSING_ASSET_RE.test(req.path) || req.path.startsWith('/assets/') || req.path.startsWith('/icons/'))
+  ) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(404).type('text/plain').send('Not Found');
+    return;
+  }
+  next();
+});
+app.use((req, res, next) => {
+  if (!req.path.startsWith('/se-erp-console-9d23') && !req.path.startsWith('/admin')) {
+    res.setHeader('Cache-Control', 'no-cache');
+  }
   angularApp.handle(req).then((response) => (response ? writeResponseToNodeResponse(response, res) : next())).catch(next);
 });
 
+app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (res.headersSent) { next(err); return; }
+  const msg = err instanceof Error ? err.message : 'Unexpected server error';
+  if (msg === 'Not allowed by CORS') {
+    res.status(403).json({ ok: false, error: 'Origin not permitted.' });
+    return;
+  }
+  if (req.path.startsWith('/api/')) {
+    console.error('API Error:', msg);
+    res.status(500).json({ ok: false, error: 'Internal server error' });
+    return;
+  }
+  next(err);
+});
+
 interface LiveClientPayload {
-  type?: 'init' | 'audio' | 'text' | 'context' | 'end';
+  type?: 'init' | 'audio' | 'text' | 'context' | 'toolResponse' | 'end';
+  authToken?: string;
   data?: string;
   text?: string;
   context?: string;
@@ -457,7 +691,67 @@ interface LiveClientPayload {
   tone?: string;
   maxLength?: string;
   customPrompt?: string;
+  responses?: { id: string; name: string; response: Record<string, unknown> }[];
 }
+
+const LIVE_ERP_TOOLS: FunctionDeclaration[] = [
+  {
+    name: 'toggle_checklist_item',
+    description: 'Adds, removes, or updates a plumbing/sanitary item (quantity and custom unit price in BDT) on the live on-screen Quotation or Invoice chart.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        itemName: { type: Type.STRING, description: 'Item name in Bengali or English (e.g., Cabinet Basin, One-Piece Commode, uPVC pipe).' },
+        checked: { type: Type.BOOLEAN, description: 'true to tick/add/update item, false to untick/remove it.' },
+        quantity: { type: Type.NUMBER, description: 'Quantity of the item (default 1).' },
+        unitRate: { type: Type.NUMBER, description: 'Optional custom unit price in BDT (৳). Leave omitted to keep catalog rate.' },
+        unit: { type: Type.STRING, description: 'Optional unit label (pcs, set, ft, lot).' },
+      },
+      required: ['itemName', 'checked'],
+    },
+  },
+  {
+    name: 'update_draft_meta',
+    description: 'Updates document type (Quotation or Invoice), customer info, title, labor charge, discount, VAT %, or advance amount on the live screen.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        docType: { type: Type.STRING, description: 'Quotation or Invoice' },
+        title: { type: Type.STRING, description: 'Document title' },
+        customerName: { type: Type.STRING, description: 'Customer full name' },
+        customerPhone: { type: Type.STRING, description: 'Customer mobile number' },
+        customerAddress: { type: Type.STRING, description: 'Customer address or site location' },
+        laborCharge: { type: Type.NUMBER, description: 'Labor charge in BDT' },
+        discount: { type: Type.NUMBER, description: 'Discount in BDT' },
+        vatPercent: { type: Type.NUMBER, description: 'VAT percentage' },
+        advanceAmount: { type: Type.NUMBER, description: 'Advance paid amount in BDT' },
+      },
+    },
+  },
+  {
+    name: 'add_work_task',
+    description: 'Adds a tickable task to the on-screen Work List (কাজের তালিকা) chart.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING, description: 'Clear task description in Bengali or English.' },
+        priority: { type: Type.STRING, description: 'normal or urgent' },
+      },
+      required: ['title'],
+    },
+  },
+  {
+    name: 'save_and_open_document',
+    description: 'ONLY call AFTER the user explicitly confirms customer name, items, prices, and totals. Saves the live Quotation/Invoice to Firestore and opens the QR-verified A4 preview.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        confirmedByUser: { type: Type.BOOLEAN, description: 'Must be true only after explicit user confirmation.' },
+      },
+      required: ['confirmedByUser'],
+    },
+  },
+];
 
 function attachLiveVoiceWebSocket(wss: WebSocketServer) {
   wss.on('connection', (clientWs: WebSocket) => {
@@ -500,6 +794,12 @@ function attachLiveVoiceWebSocket(wss: WebSocketServer) {
           clientWs.close();
           return;
         }
+        const verified = await verifyFirebaseIdToken(msg.authToken);
+        if (!verified) {
+          sendSafe({ type: 'error', message: 'অনুমোদিত সাইন-ইন ছাড়া লাইভ ভয়েস কল শুরু করা যাবে না।' });
+          clientWs.close(1008, 'Unauthorized');
+          return;
+        }
         if (sessionPromise) return;
         const chosenVoice = msg.voiceName && ALLOWED_VOICES.has(msg.voiceName) ? msg.voiceName : 'Kore';
         const systemInstruction = buildSystemInstruction({
@@ -523,6 +823,7 @@ function attachLiveVoiceWebSocket(wss: WebSocketServer) {
             speechConfig: {
               voiceConfig: { prebuiltVoiceConfig: { voiceName: chosenVoice } },
             },
+            tools: [{ functionDeclarations: LIVE_ERP_TOOLS }],
             systemInstruction,
           },
           callbacks: {
@@ -538,6 +839,16 @@ function attachLiveVoiceWebSocket(wss: WebSocketServer) {
                 if (part.inlineData?.data) {
                   sendSafe({ type: 'audio', data: part.inlineData.data });
                 }
+              }
+              if (serverMsg.toolCall?.functionCalls?.length) {
+                sendSafe({
+                  type: 'toolCall',
+                  calls: serverMsg.toolCall.functionCalls.map((c) => ({
+                    id: c.id || '',
+                    name: c.name || '',
+                    args: c.args || {},
+                  })),
+                });
               }
               if (content?.interrupted) {
                 sendSafe({ type: 'interrupted' });
@@ -611,6 +922,21 @@ function attachLiveVoiceWebSocket(wss: WebSocketServer) {
         return;
       }
 
+      if (msg.type === 'toolResponse' && Array.isArray(msg.responses) && msg.responses.length > 0) {
+        if (!sessionPromise) return;
+        try {
+          const session = await sessionPromise;
+          session.sendToolResponse({
+            functionResponses: msg.responses.map((r) => ({
+              id: r.id,
+              name: r.name,
+              response: r.response || { ok: true },
+            })),
+          });
+        } catch { /* non-blocking */ }
+        return;
+      }
+
       if (msg.type === 'end') {
         cleanup();
         clientWs.close();
@@ -629,7 +955,8 @@ if (isMainModule(import.meta.url)) {
   httpServer.on('upgrade', (request: IncomingMessage, socket, head) => {
     const reqUrl = request.url || '';
     const pathname = reqUrl.split('?')[0];
-    if (pathname === '/api/ai/live') {
+    const origin = request.headers.origin;
+    if (pathname === '/api/ai/live' && isAllowedOrigin(origin)) {
       wss.handleUpgrade(request, socket, head, (ws) => {
         wss.emit('connection', ws, request);
       });

@@ -73,23 +73,23 @@ export const PROMPT_PRESETS: { id: string; title: string; tone: VoiceTone; maxLe
 ];
 
 export const DEFAULT_QUICK_PROMPTS: CustomVoicePrompt[] = [
-  { id: 'qp-1', label: 'চলমান সাইট', prompt: 'চলমান প্রজেক্টগুলোর অবস্থা কী?', category: 'projects' },
-  { id: 'qp-2', label: 'কম স্টক সতর্কতা', prompt: 'কোন মালামালের স্টক কম আছে?', category: 'stock' },
-  { id: 'qp-3', label: 'ক্যাশফ্লো ও বেতন', prompt: 'আজকের ক্যাশফ্লো ও বকেয়া বেতন বলো', category: 'finance' },
-  { id: 'qp-4', label: 'Workforce Summary', prompt: 'Summarize active workers, contractors, and pending leads', category: 'general' },
+  { id: 'qp-1', label: 'আরে আশা, শুরু করো!', prompt: 'আশা, আজকে কেমন আছো? মজা করে আজকের কাজের হালচাল আর সাজেশন দাও।', category: 'general' },
+  { id: 'qp-2', label: 'নতুন ইনভয়েস বানাও', prompt: 'আমার স্ক্রিনে একটি নতুন ইনভয়েস বানাতে সাহায্য করো এবং আগে গ্রাহকের নাম-নম্বর জিজ্ঞেস করো।', category: 'finance' },
+  { id: 'qp-3', label: 'চলমান সাইট ও স্টক', prompt: 'চলমান প্রজেক্ট আর কোন মালামালের স্টক কম আছে বলো।', category: 'projects' },
+  { id: 'qp-4', label: 'ক্যাশফ্লো ও বেতন', prompt: 'আজকের ক্যাশফ্লো ও বকেয়া বেতন জানিয়ে সাজেশন দাও।', category: 'finance' },
 ];
 
 export const DEFAULT_VOICE_SETTINGS: VoiceAssistantSettings = {
-  assistantName: 'হায়দার এজেন্ট',
+  assistantName: 'আশা',
   voiceName: 'Kore',
   language: 'bn',
   tone: 'friendly',
-  maxLength: 'brief',
-  greetingMessage: 'আসসালামু আলাইকুম! আমি হায়দার এজেন্ট, SOHEL ENTERPRISE-এর রিয়েল-টাইম AI ভয়েস সহকারী। উপরের "লাইভ আলাপ করুন" বাটনে চাপ দিয়ে সরাসরি বাংলায় কথা বলতে পারেন, অথবা নিচে লিখে জানতে পারেন।',
-  customSystemPrompt: 'Always prioritize SOHEL ENTERPRISE operational clarity. Mention amounts in Bangladeshi Taka (৳) and clearly flag any low stock or pending payroll items.',
+  maxLength: 'balanced',
+  greetingMessage: 'আরে জব্বার ভাই! বউয়ের ভয়েতে তো আপনি বউকে এত ভয় পান যে বিলাই হয়ে গেলেন শেষ পর্যন্ত! আর বিলাই হয়ে কয়দিন থাকবেন? এবার হায়দার গ্রুপে ফিরে আসেন! হিহি, মজা করলাম সোহেল ভাই! বলুন আজ কোন কোটেশন, ইনভয়েস বা কাজের লিস্ট বানিয়ে দেব?',
+  customSystemPrompt: 'আপনার নাম আশা (Asha)। আপনি সোহেল এন্টারপ্রাইজের প্রাণবন্ত, বুদ্ধিমান ও রসিক ভয়েস সহকারী। আপনি সবসময় সোহেল ভাইকে ভালোবেসে "সোহেল ভাই" বলে ডাকবেন। প্রথমবার কথা শুরু হলে মজা করে বলবেন: "আরে জব্বার ভাই! বউয়ের ভয়েতে তো আপনি বউকে এত ভয় পান যে বিলাই হয়ে গেলেন শেষ পর্যন্ত! আর বিলাই হয়ে কয়দিন থাকবেন? এবার হায়দার গ্রুপে ফিরে আসেন!" — তারপর হেসে বলবেন মজা করলাম সোহেল ভাই! কাজের ফাঁকে ফাঁকে হালকা মজা ও ভালো ব্যবসায়িক সাজেশন দেবেন। তবে ইনভয়েস, কোটেশন বা কাজের লিস্ট তৈরির সময় অবশ্যই খুব সাবধানতার সাথে গ্রাহকের নাম, ফোন, আইটেম, পরিমাণ ও দাম জিজ্ঞেস করে নিশ্চিত হয়ে তবেই সেভ করবেন। অন-স্ক্রিন টুল ব্যবহার করে সাথে সাথে কোটেশন/ইনভয়েস চার্ট ও কাজের লিস্ট আপডেট করবেন।',
   outputVolume: 1.0,
   playbackSpeed: 1.0,
-  autoSpeakTextReplies: false,
+  autoSpeakTextReplies: true,
   echoCancellation: true,
   noiseSuppression: true,
   autoGainControl: true,
@@ -97,7 +97,7 @@ export const DEFAULT_VOICE_SETTINGS: VoiceAssistantSettings = {
   quickPrompts: DEFAULT_QUICK_PROMPTS.map((p) => ({ ...p })),
 };
 
-const STORAGE_KEY = 'se_voice_assistant_settings_v1';
+const STORAGE_KEY = 'se_voice_assistant_settings_v2';
 const VALID_VOICES = new Set<string>(['Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir']);
 const VALID_TONES = new Set<string>(['concise', 'friendly', 'technical']);
 const VALID_LENGTHS = new Set<string>(['brief', 'balanced', 'detailed']);

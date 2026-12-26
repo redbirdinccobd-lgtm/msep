@@ -427,20 +427,32 @@ export async function exportChecklistSheetToA4Pdf(
         </div>
       </div>
 
-      <!-- Signatures + Security QR Code Footer -->
+      <!-- Digital Delivery Signatures + Security QR Code Footer -->
       <div data-pdf-block="true" style="position:relative;z-index:10;padding-top:14px;margin-top:16px;border-top:1px solid #cbd5e1;">
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;text-align:center;font-size:10px;font-weight:600;color:#1e293b;padding-top:26px;margin-bottom:12px;">
-          <div style="border-top:1px solid #1e293b;padding-top:5px;">
-            <div>${isBn ? 'সাইট সুপারভাইজার / মেকানিক' : 'Site Supervisor / Plumber'}</div>
-            <div style="font-size:8.5px;color:#64748b;font-weight:400;">${isBn ? '(মালামাল ও কাজ যাচাইকারী)' : '(Material & Quality Check)'}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;font-size:10px;color:#1e293b;margin-bottom:12px;">
+          <div style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:6px;padding:10px 12px;">
+            <div style="font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#7c6111;margin-bottom:4px;">
+              ${isBn ? 'স্টোর ম্যানেজার (সরবরাহকারী)' : 'Store Manager (Dispatched By)'}
+            </div>
+            <div style="height:52px;border-bottom:1px solid #1e293b;display:flex;align-items:flex-end;justify-content:center;padding-bottom:3px;">
+              ${doc.deliverySignatures?.storeManager?.dataUrl ? `<img src="${escapeHtml(doc.deliverySignatures.storeManager.dataUrl)}" alt="Store Manager Signature" style="max-height:46px;max-width:100%;object-fit:contain;" />` : ''}
+            </div>
+            <div style="display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:9.5px;">
+              <span style="font-weight:600;">${isBn ? 'নাম:' : 'Name:'} ${escapeHtml(doc.deliverySignatures?.storeManager?.name || '__________________')}</span>
+              <span style="font-family:monospace;color:#475569;">${isBn ? 'তারিখ:' : 'Date:'} ${escapeHtml(doc.deliverySignatures?.storeManager?.date || '___/___/___')}</span>
+            </div>
           </div>
-          <div style="border-top:1px solid #1e293b;padding-top:5px;">
-            <div>${isBn ? 'প্রোপাইটার — মোঃ সোহেল রানা' : 'Proprietor — Md. Sohel Rana'}</div>
-            <div style="font-size:8.5px;color:#64748b;font-weight:400;">${isBn ? '(মেসার্স সোহেল এন্টারপ্রাইজ)' : '(SOHEL ENTERPRISE Official)'}</div>
-          </div>
-          <div style="border-top:1px solid #1e293b;padding-top:5px;">
-            <div>${isBn ? 'গ্রাহক / সাইট কর্তৃপক্ষ' : 'Client / Site Acceptance'}</div>
-            <div style="font-size:8.5px;color:#64748b;font-weight:400;">${isBn ? '(চূড়ান্ত অনুমোদন ও স্বাক্ষর)' : '(Final Sign-off)'}</div>
+          <div style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:6px;padding:10px 12px;">
+            <div style="font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#7c6111;margin-bottom:4px;">
+              ${escapeHtml(doc.deliverySignatures?.receiver?.roleLabel || (isBn ? 'গ্রাহক / টেকনিশিয়ান (গ্রহণকারী)' : 'Customer / Technician (Received By)'))}
+            </div>
+            <div style="height:52px;border-bottom:1px solid #1e293b;display:flex;align-items:flex-end;justify-content:center;padding-bottom:3px;">
+              ${doc.deliverySignatures?.receiver?.dataUrl ? `<img src="${escapeHtml(doc.deliverySignatures.receiver.dataUrl)}" alt="Receiver Signature" style="max-height:46px;max-width:100%;object-fit:contain;" />` : ''}
+            </div>
+            <div style="display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:9.5px;">
+              <span style="font-weight:600;">${isBn ? 'নাম:' : 'Name:'} ${escapeHtml(doc.deliverySignatures?.receiver?.name || '__________________')}</span>
+              <span style="font-family:monospace;color:#475569;">${isBn ? 'তারিখ:' : 'Date:'} ${escapeHtml(doc.deliverySignatures?.receiver?.date || '___/___/___')}</span>
+            </div>
           </div>
         </div>
 

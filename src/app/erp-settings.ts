@@ -6,12 +6,13 @@ import { ErpCompanySettings, ErpDataService, ErpServiceRequest } from './erp-dat
 import { ErpRole, FirebaseService, UserStatus } from './firebase.service';
 import { NotificationService } from './notification.service';
 import { VoiceControlPanelComponent } from './voice-control-panel';
+import { PwaInstallButtonComponent } from './pwa-install';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-erp-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, VoiceControlPanelComponent],
+  imports: [CommonModule, FormsModule, MatIconModule, VoiceControlPanelComponent, PwaInstallButtonComponent],
   template: `
     <div class="space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -44,6 +45,50 @@ import { VoiceControlPanelComponent } from './voice-control-panel';
       </div>
 
       <app-voice-control-panel />
+
+      <div class="se-card p-5 space-y-4 border-[#d4af37]/30">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center shrink-0">
+              <mat-icon class="!text-xl text-emerald-300">android</mat-icon>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-slate-100">Android APK ও মোবাইল অ্যাপ (PWA Ready)</h3>
+              <p class="text-[11px] text-slate-400">ফোনে সরাসরি অ্যাপ হিসেবে ইনস্টল করুন বা Signed Android APK তৈরি করুন</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" (click)="copyLiveUrl()" class="se-btn-secondary text-[11px] py-2 px-3">
+              <mat-icon class="!text-sm text-[#fde588]">content_copy</mat-icon>
+              <span>লিংক কপি করুন</span>
+            </button>
+          </div>
+        </div>
+
+        <app-pwa-install-button />
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px]">
+          <div class="rounded-xl bg-[#071022] border border-emerald-400/25 p-3">
+            <p class="font-bold text-emerald-300 mb-1">১. Manifest ও Icons প্রস্তুত</p>
+            <p class="text-slate-300 leading-relaxed"><code class="font-mono text-[#fde588]">manifest.webmanifest</code>, ১৯২px / ৫১২px PNG ও maskable আইকন যুক্ত আছে।</p>
+          </div>
+          <div class="rounded-xl bg-[#071022] border border-emerald-400/25 p-3">
+            <p class="font-bold text-emerald-300 mb-1">২. Offline Service Worker</p>
+            <p class="text-slate-300 leading-relaxed"><code class="font-mono text-[#fde588]">sw.js</code> চালু আছে; API ও Firestore রিয়েলটাইম ডাটা কখনো পুরনো ক্যাশে আটকাবে না।</p>
+          </div>
+          <div class="rounded-xl bg-[#071022] border border-[#d4af37]/30 p-3">
+            <p class="font-bold text-[#fde588] mb-1">৩. Signed APK তৈরি করুন</p>
+            <p class="text-slate-300 leading-relaxed">লাইভ HTTPS URL নিয়ে <strong>PWABuilder</strong> বা <strong>Bubblewrap CLI</strong> দিয়ে সরাসরি <code class="font-mono">.apk</code> / <code class="font-mono">.aab</code> বানিয়ে নিন।</p>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-[#050b18] border border-[#d4af37]/20 p-3.5 text-[11px] text-slate-300 space-y-1.5">
+          <p class="font-bold text-slate-100">দ্রুত APK তৈরির কমান্ড (Bubblewrap CLI):</p>
+          <pre class="overflow-x-auto font-mono text-[10.5px] text-[#fde588] bg-[#030710] border border-[#d4af37]/15 rounded-lg p-2.5 leading-relaxed">npx @bubblewrap/cli init --manifest {{ liveOrigin() }}/manifest.webmanifest
+npx @bubblewrap/cli build</pre>
+          <p class="text-slate-400">APK সাইন করার পর আপনার Keystore-এর SHA-256 fingerprint <code class="font-mono text-slate-200">public/.well-known/assetlinks.json</code> ফাইলে বসিয়ে রি-ডিপ্লয় করলে ঠিকানা বার ছাড়াই ফুলস্ক্রিন নেটিভ অভিজ্ঞতায় চলবে।</p>
+        </div>
+      </div>
 
       @if (data.serviceRequests().length > 0) {
         <div class="se-card p-5 space-y-3">
@@ -149,6 +194,21 @@ export class ErpSettingsComponent {
   async changeUser(uid: string, role: ErpRole, status: UserStatus) {
     try { await this.data.updateUserRoleAndStatus(uid, role, status); this.notify.success('User permissions updated.'); }
     catch { this.notify.error('Permission update failed.'); }
+  }
+
+  liveOrigin(): string {
+    if (!isPlatformBrowser(this.platformId)) return 'https://your-domain.run.app';
+    return window.location.origin;
+  }
+
+  async copyLiveUrl() {
+    if (!isPlatformBrowser(this.platformId)) return;
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/`);
+      this.notify.success('অ্যাপের লাইভ লিংক কপি হয়েছে!');
+    } catch {
+      this.notify.warning('লিংক কপি করা যায়নি, অ্যাড্রেস বার থেকে কপি করুন।');
+    }
   }
 
   downloadBackup() {

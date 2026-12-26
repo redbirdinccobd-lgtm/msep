@@ -1,17 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { BrandLogoComponent } from './brand-logo';
 import { ErpDataService, ErpPublicRequestStatus } from './erp-data.service';
 import { toBengaliDigits, translateStatusBn } from './plumbing-catalog';
+import { PwaInstallButtonComponent } from './pwa-install';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-landing-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, MatIconModule, BrandLogoComponent],
+  imports: [CommonModule, FormsModule, RouterLink, MatIconModule, BrandLogoComponent, PwaInstallButtonComponent],
   template: `
     <div class="min-h-screen text-[#f1f5f9] flex flex-col" [attr.lang]="lang()">
       <!-- Top Bar: Strictly 3 clean zones, luxury bronze & graphite styling -->
@@ -54,9 +55,10 @@ import { toBengaliDigits, translateStatusBn } from './plumbing-catalog';
                 EN
               </button>
             </div>
-            <a routerLink="/admin" class="se-btn-secondary text-xs sm:text-sm py-2 px-3 whitespace-nowrap shrink-0 border-[#d4af37]/40 text-[#f4dc82]">
-              <mat-icon class="!text-base">admin_panel_settings</mat-icon>
-              <span>{{ isBn() ? 'অ্যাডমিন লগইন' : 'Admin Login' }}</span>
+            <app-pwa-install-button [compact]="true" />
+            <a routerLink="/portal" class="se-btn-secondary text-xs sm:text-sm py-2 px-3 whitespace-nowrap shrink-0 border-[#d4af37]/35 text-[#fde588]">
+              <mat-icon class="!text-base">support_agent</mat-icon>
+              <span>{{ isBn() ? 'গ্রাহক পোর্টাল' : 'Customer Portal' }}</span>
             </a>
             <a href="#contact" class="hidden sm:inline-flex se-btn-primary text-xs sm:text-sm py-2 px-3.5 sm:px-4 whitespace-nowrap shrink-0">
               {{ isBn() ? 'কোটেশন চান' : 'Request Quote' }}
@@ -66,62 +68,214 @@ import { toBengaliDigits, translateStatusBn } from './plumbing-catalog';
       </header>
 
       <main id="top" class="flex-1">
-        <!-- Hero Section -->
-        <section class="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-12 sm:pt-16 sm:pb-16">
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div class="lg:col-span-6 space-y-6">
-              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#d4af37]/10 border border-[#d4af37]/30 text-xs font-semibold text-[#f4dc82]">
+        <!-- Full-Width Cinematic Video-Like Hero Cover -->
+        <section id="technology" class="relative w-full overflow-hidden border-b border-[#d4af37]/20 bg-[#04070f]">
+          <div class="relative min-h-[590px] sm:min-h-[650px] lg:min-h-[700px] w-full flex flex-col justify-between">
+            <!-- Real Looping HD Interior Plumbing Hero Video + Multi-Scene Fallback -->
+            <div class="absolute inset-0 overflow-hidden bg-[#040814]" aria-hidden="true">
+              <video
+                class="absolute inset-0 w-full h-full object-cover object-center z-[2] transition-opacity duration-700"
+                [class]="videoMode() ? 'opacity-100' : 'opacity-0'"
+                src="/hero-showreel.mp4"
+                poster="/src/assets/images/hero_interior_basin_1798274627064.jpg"
+                autoplay
+                muted
+                loop
+                playsinline
+                preload="auto">
+              </video>
+              @for (scene of heroScenes; track scene.src; let i = $index) {
+                <div
+                  class="absolute inset-0 transition-opacity duration-[1100ms] ease-out"
+                  [class]="!videoMode() && activeScene() === i ? 'opacity-100 z-[2]' : 'opacity-0 z-[1]'">
+                  <img
+                    [src]="scene.src"
+                    [alt]="scene.alt"
+                    referrerPolicy="no-referrer"
+                    class="w-full h-full object-cover object-center will-change-transform"
+                    [class]="!videoMode() && activeScene() === i && reelPlaying() ? scene.motionClass : 'scale-105'" />
+                </div>
+              }
+
+              <!-- Luxury Dark Navy Editorial Scrim (Ensures crisp text contrast) -->
+              <div class="absolute inset-0 z-[3] bg-gradient-to-b from-[#04070f]/80 via-[#04070f]/58 to-[#04070f]/95"></div>
+              <div class="absolute inset-0 z-[3] bg-gradient-to-r from-[#04070f]/88 via-[#04070f]/45 to-[#04070f]/75"></div>
+
+              <!-- Subtle Architectural Blueprint Grid & Animated Hydraulic Flow SVG -->
+              <div class="absolute inset-0 z-[4] se-hero-grid pointer-events-none"></div>
+              <svg
+                class="absolute inset-0 z-[4] w-full h-full pointer-events-none opacity-45"
+                viewBox="0 0 1440 720"
+                fill="none"
+                preserveAspectRatio="xMidYMid slice">
+                <path
+                  d="M-40 540 H320 Q360 540 360 500 V240 Q360 200 400 200 H1080 Q1120 200 1120 240 V380 Q1120 420 1160 420 H1480"
+                  stroke="url(#seFlowGold)"
+                  stroke-width="1.6"
+                  class="se-hero-flow" />
+                <path
+                  d="M-40 160 H210 Q250 160 250 200 V460 Q250 500 290 500 H920 Q960 500 960 540 V620 Q960 660 1000 660 H1480"
+                  stroke="url(#seFlowSilver)"
+                  stroke-width="1.15"
+                  class="se-hero-flow-slow" />
+                <circle cx="360" cy="200" r="3.5" fill="#f4dc82" fill-opacity="0.7" />
+                <circle cx="1120" cy="420" r="3.5" fill="#f4dc82" fill-opacity="0.65" />
+                <circle cx="960" cy="500" r="3" fill="#e2e8f0" fill-opacity="0.45" />
+                <defs>
+                  <linearGradient id="seFlowGold" x1="0" y1="0" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#d4af37" stop-opacity="0.05" />
+                    <stop offset="45%" stop-color="#f4dc82" stop-opacity="0.85" />
+                    <stop offset="100%" stop-color="#d4af37" stop-opacity="0.08" />
+                  </linearGradient>
+                  <linearGradient id="seFlowSilver" x1="0" y1="0" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#94a3b8" stop-opacity="0.05" />
+                    <stop offset="50%" stop-color="#f8fafc" stop-opacity="0.45" />
+                    <stop offset="100%" stop-color="#d4af37" stop-opacity="0.08" />
+                  </linearGradient>
+                </defs>
+              </svg>
+
+              <!-- Warm Champagne-Gold Cinematic Light Beam Sweep -->
+              <div class="absolute inset-y-0 left-0 w-1/3 z-[4] pointer-events-none bg-gradient-to-r from-transparent via-[#f4dc82]/14 to-transparent se-hero-beam"></div>
+
+              <!-- Subtle Ambient Golden Motes -->
+              <span class="hidden sm:block absolute top-[22%] left-[14%] w-1.5 h-1.5 rounded-full bg-[#f4dc82]/55 z-[4] se-hero-particle"></span>
+              <span class="hidden sm:block absolute top-[38%] right-[18%] w-2 h-2 rounded-full bg-[#d4af37]/40 z-[4] se-hero-particle" style="animation-delay: 2.1s;"></span>
+              <span class="hidden sm:block absolute bottom-[28%] left-[26%] w-1.5 h-1.5 rounded-full bg-amber-100/45 z-[4] se-hero-particle" style="animation-delay: 4s;"></span>
+              <span class="hidden sm:block absolute top-[55%] right-[10%] w-1 h-1 rounded-full bg-[#f4dc82]/60 z-[4] se-hero-particle" style="animation-delay: 1.4s;"></span>
+            </div>
+
+            <!-- Centered Dominant Editorial Hero Foreground -->
+            <div class="relative z-10 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-16 sm:pt-20 pb-8 flex-1 flex flex-col justify-center items-center text-center">
+              <div class="se-hero-enter-1 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#060b16]/80 border border-[#d4af37]/45 backdrop-blur-md text-[11px] sm:text-xs font-semibold text-[#f4dc82] shadow-lg">
                 <mat-icon class="!text-sm text-[#d4af37]">verified</mat-icon>
-                <span>{{ isBn() ? 'আধুনিক প্লাম্বিং প্রকৌশল ও স্যানিটারি ঠিকাদার প্রতিষ্ঠান' : 'Advanced Plumbing Technology & Sanitary Contractors' }}</span>
+                <span>{{ isBn() ? 'প্রিমিয়াম প্লাম্বিং প্রকৌশল · স্যানিটারি ও প্রেশার টেস্টিং' : 'Premium Plumbing Engineering · Sanitary & Pressure Testing' }}</span>
               </div>
-              <h1 class="text-3xl sm:text-5xl font-extrabold text-slate-100 leading-[1.15] tracking-tight" style="font-size: clamp(2rem, 3.8vw, 3.25rem); text-wrap: balance;">
-                {{ isBn() ? 'নির্ভুল প্লাম্বিং ও আধুনিক স্যানিটারি সমাধান।' : 'Precision Plumbing Engineering & Automated Testing.' }}
+
+              <h1
+                class="se-hero-enter-2 mt-6 font-extrabold tracking-tight leading-[1.12] text-slate-50 drop-shadow-[0_6px_30px_rgba(0,0,0,0.75)] max-w-4xl"
+                style="font-size: clamp(2.25rem, 5.1vw, 4.15rem); text-wrap: balance;">
+                @if (isBn()) {
+                  <span class="block text-slate-100">ওয়েলকাম টু</span>
+                  <span class="block se-gold-text mt-1">সোহেল এন্টারপ্রাইজ</span>
+                } @else {
+                  <span class="block text-slate-100">Welcome to</span>
+                  <span class="block se-gold-text mt-1">Sohel Enterprise</span>
+                }
               </h1>
-              <p class="text-sm sm:text-base text-slate-300/90 max-w-xl leading-relaxed">
+
+              <p class="se-hero-enter-2 mt-5 text-sm sm:text-lg text-slate-200/95 max-w-2xl leading-relaxed drop-shadow-[0_2px_12px_rgba(0,0,0,0.7)]">
                 {{ isBn()
-                  ? 'আবাসিক ও বাণিজ্যিক ভবনের জন্য উচ্চমানের ওয়াটার সাপ্লাই নেটওয়ার্ক, প্রেশার টেস্টিং, কনসিল্ড পাইপলাইন এবং লাক্সারি স্যানিটারি ফিনিশিং সেবা — ফরিদপুর ও সমগ্র বাংলাদেশে।'
-                  : "Experience high-performance water supply networks, hydrostatic pressure testing, and luxury architectural sanitary installations engineered for Bangladesh's residential and commercial towers." }}
+                  ? 'আবাসিক ও বহুতল বাণিজ্যিক ভবনের জন্য বিশ্বমানের ওয়াটার সাপ্লাই নেটওয়ার্ক, কনসিল্ড পাইপলাইন, হাইড্রোস্ট্যাটিক প্রেশার টেস্টিং ও লাক্সারি স্যানিটারি ফিটিংস — ফরিদপুর থেকে সমগ্র বাংলাদেশে।'
+                  : 'Architectural water supply networks, concealed piping, certified hydrostatic pressure testing, and luxury sanitary installations engineered across Faridpur and Bangladesh.' }}
               </p>
-              <div class="flex flex-wrap items-center gap-3 pt-1">
-                <a href="#contact" class="se-btn-primary py-3.5 px-6">
-                  {{ isBn() ? 'সাইট পরিদর্শন বুক করুন' : 'Book Site Inspection' }}
+
+              <!-- Primary & Secondary Cinema Action Controls -->
+              <div class="se-hero-enter-3 mt-8 flex flex-wrap items-center justify-center gap-3.5">
+                <a href="#contact" class="se-btn-primary py-3.5 px-7 text-sm shadow-2xl shadow-[#d4af37]/20">
+                  <mat-icon class="!text-lg">calendar_month</mat-icon>
+                  <span>{{ isBn() ? 'সাইট পরিদর্শন বুক করুন' : 'Book Site Inspection' }}</span>
                 </a>
-                <a href="#tracker" class="se-btn-secondary py-3.5 px-5">
+                <button
+                  type="button"
+                  (click)="toggleVideoModal()"
+                  class="inline-flex items-center gap-2.5 rounded-xl px-6 py-3.5 text-sm font-bold text-[#f4dc82] bg-[#080e1a]/80 hover:bg-[#131e36] border border-[#d4af37]/50 backdrop-blur-md shadow-xl transition-all hover:scale-[1.02] whitespace-nowrap shrink-0">
+                  <mat-icon class="!text-xl text-[#d4af37]">play_circle</mat-icon>
+                  <span>{{ isBn() ? 'ভিডিও শো-রিল দেখুন' : 'Watch Showreel' }}</span>
+                </button>
+                <a
+                  href="#tracker"
+                  class="inline-flex items-center gap-1.5 px-4 py-3 text-xs sm:text-sm font-semibold text-slate-200 hover:text-[#f4dc82] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0">
                   <mat-icon class="!text-base text-[#f4dc82]">track_changes</mat-icon>
                   <span>{{ isBn() ? 'আবেদন ট্র্যাক করুন' : 'Track Request' }}</span>
                 </a>
               </div>
             </div>
 
-            <div class="lg:col-span-6">
-              <div id="technology" class="relative rounded-2xl overflow-hidden border border-[#d4af37]/30 bg-[#0c1220] shadow-2xl group">
-                <div class="absolute top-3 left-3 z-20 px-2.5 py-1 rounded bg-black/75 backdrop-blur border border-[#d4af37]/35 text-[10px] font-mono text-[#f4dc82] flex items-center gap-1.5">
-                  <mat-icon class="!text-xs text-[#d4af37]">engineering</mat-icon>
-                  <span>{{ isBn() ? 'বাংলাদেশ সাইট // লাইভ পাইপলাইন স্থাপন' : 'BANGLADESH SITE // LIVE PIPELINE INSTALLATION' }}</span>
+            <!-- Interactive Bottom Reel Timeline Bar -->
+            <div class="relative z-10 w-full border-t border-[#d4af37]/20 bg-[#050811]/75 backdrop-blur-md">
+              <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 space-y-2.5">
+                <!-- Clickable Multi-Scene Progress Rail -->
+                <div class="grid grid-cols-8 gap-1.5 sm:gap-2" role="tablist" aria-label="Showreel scenes">
+                  @for (scene of heroScenes; track scene.src; let i = $index) {
+                    <button
+                      type="button"
+                      role="tab"
+                      [attr.aria-selected]="activeScene() === i"
+                      [attr.aria-label]="isBn() ? scene.titleBn : scene.titleEn"
+                      (click)="goToScene(i)"
+                      class="group py-1.5 focus:outline-none">
+                      <span class="block h-1 w-full rounded-full overflow-hidden bg-slate-700/70 group-hover:bg-slate-600/80 transition-colors">
+                        @if (activeScene() === i && reelPlaying()) {
+                          <span
+                            [attr.data-scene]="reelCycleKey()"
+                            class="block h-full w-full bg-gradient-to-r from-[#d4af37] to-[#fff2b2] se-hero-progress-active"></span>
+                        } @else if (activeScene() === i) {
+                          <span class="block h-full w-1/2 bg-[#f4dc82]"></span>
+                        } @else if (i < activeScene()) {
+                          <span class="block h-full w-full bg-[#d4af37]/70"></span>
+                        }
+                      </span>
+                    </button>
+                  }
                 </div>
-                <div class="relative aspect-video w-full overflow-hidden flex items-center justify-center bg-black">
-                  <img
-                    src="/src/assets/images/bd_hero_pipeline_1797953647198.jpg"
-                    alt="Bangladeshi plumber fitting uPVC and CPVC water supply pipe manifold on brick masonry wall"
-                    referrerPolicy="no-referrer"
-                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
-                  <div class="absolute inset-0 bg-gradient-to-t from-[#050811]/90 via-transparent to-transparent"></div>
-                  <div class="absolute inset-0 flex items-center justify-center">
-                    <button type="button" (click)="toggleVideoModal()" class="w-16 h-16 rounded-full bg-[#d4af37]/90 hover:bg-[#d4af37] text-slate-950 flex items-center justify-center shadow-2xl transition-transform hover:scale-110" aria-label="Play technology overview">
-                      <mat-icon class="!text-3xl ml-1">play_arrow</mat-icon>
+
+                <!-- Scene Meta & Playback Controls -->
+                <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div class="min-w-0 flex items-center gap-3">
+                    <span class="font-mono font-bold text-[#f4dc82] tabular-nums shrink-0">
+                      {{ formatSceneIndex(activeScene()) }} / {{ formatSceneIndex(heroScenes.length - 1) }}
+                    </span>
+                    <div class="min-w-0">
+                      <p class="font-bold text-slate-100 truncate">
+                        {{ isBn() ? currentHeroScene().titleBn : currentHeroScene().titleEn }}
+                      </p>
+                      <p class="text-[11px] text-slate-300/85 truncate hidden sm:block">
+                        {{ isBn() ? currentHeroScene().captionBn : currentHeroScene().captionEn }}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      (click)="videoMode.set(!videoMode())"
+                      class="h-8 px-2.5 rounded-lg border border-[#d4af37]/35 bg-[#0c1426]/90 text-[#fde588] hover:border-[#fde588]/70 inline-flex items-center gap-1 font-semibold text-[11px] transition-colors whitespace-nowrap">
+                      <mat-icon class="!text-sm">{{ videoMode() ? 'collections' : 'videocam' }}</mat-icon>
+                      <span>{{ videoMode() ? (isBn() ? 'স্লাইড' : 'Slides') : (isBn() ? 'HD ভিডিও' : 'HD Video') }}</span>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="prevScene()"
+                      class="w-8 h-8 rounded-lg border border-[#d4af37]/30 bg-[#0c1426]/90 text-slate-200 hover:text-[#f4dc82] hover:border-[#d4af37]/60 flex items-center justify-center transition-colors"
+                      [attr.aria-label]="isBn() ? 'আগের দৃশ্য' : 'Previous scene'">
+                      <mat-icon class="!text-lg">chevron_left</mat-icon>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="toggleReelPlay()"
+                      class="h-8 px-3 rounded-lg border border-[#d4af37]/40 bg-[#d4af37]/15 text-[#f4dc82] hover:bg-[#d4af37]/25 inline-flex items-center gap-1.5 font-semibold text-[11px] transition-colors whitespace-nowrap"
+                      [attr.aria-label]="reelPlaying() ? (isBn() ? 'বিরতি দিন' : 'Pause reel') : (isBn() ? 'চালান' : 'Play reel')">
+                      <mat-icon class="!text-base">{{ reelPlaying() ? 'pause' : 'play_arrow' }}</mat-icon>
+                      <span>{{ reelPlaying() ? (isBn() ? 'বিরতি' : 'Pause') : (isBn() ? 'চালান' : 'Play') }}</span>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="nextScene()"
+                      class="w-8 h-8 rounded-lg border border-[#d4af37]/30 bg-[#0c1426]/90 text-slate-200 hover:text-[#f4dc82] hover:border-[#d4af37]/60 flex items-center justify-center transition-colors"
+                      [attr.aria-label]="isBn() ? 'পরের দৃশ্য' : 'Next scene'">
+                      <mat-icon class="!text-lg">chevron_right</mat-icon>
                     </button>
                   </div>
-                </div>
-                <div class="p-4 bg-[#0c1628] border-t border-[#d4af37]/20 flex items-center justify-between text-xs text-slate-300">
-                  <span>{{ isBn() ? 'অভিজ্ঞ বাংলাদেশি প্লাম্বার · uPVC, CPVC ও প্রেশার টেস্টিং' : 'Certified Plumbers · uPVC, CPVC & Pressure Testing' }}</span>
-                  <span class="font-mono text-[#f4dc82]">ISO 9001 Standard</span>
                 </div>
               </div>
             </div>
           </div>
+        </section>
 
-          <!-- 4-Column Luxury Stats Strip -->
-          <div class="mt-12 grid grid-cols-2 lg:grid-cols-4 border border-[#d4af37]/20 rounded-2xl bg-[#0c1220]/95 divide-y lg:divide-y-0 lg:divide-x divide-[#d4af37]/15 shadow-xl">
+        <!-- 4-Column Luxury Stats Strip -->
+        <section class="max-w-6xl mx-auto px-4 sm:px-6 -mt-1 py-10">
+          <div class="grid grid-cols-2 lg:grid-cols-4 border border-[#d4af37]/25 rounded-2xl bg-[#0c1220]/95 divide-y lg:divide-y-0 lg:divide-x divide-[#d4af37]/15 shadow-2xl">
             <div class="p-4 sm:p-5 space-y-1">
               <p class="text-xl sm:text-2xl font-extrabold text-[#f4dc82] font-mono tabular-nums">{{ isBn() ? '১২+' : '12+' }}</p>
               <p class="text-xs font-semibold text-slate-100">{{ isBn() ? 'বিশেষায়িত প্লাম্বিং বিভাগ' : 'Specialized Disciplines' }}</p>
@@ -542,34 +696,57 @@ import { toBengaliDigits, translateStatusBn } from './plumbing-catalog';
         </section>
       </main>
 
-      <!-- Video / Site Tech Modal Preview -->
+      <!-- Cinematic Interactive Showreel Modal -->
       @if (showVideoModal()) {
-        <div class="fixed inset-0 z-[500] bg-black/90 backdrop-blur-md p-4 flex items-center justify-center">
-          <div class="se-card max-w-3xl w-full p-4 space-y-4">
-            <div class="flex items-center justify-between border-b border-[#d4af37]/20 pb-3">
-              <h3 class="text-base font-bold text-slate-100 flex items-center gap-2">
-                <mat-icon class="text-[#d4af37]">smart_display</mat-icon>
-                <span>{{ isBn() ? 'মেসার্স সোহেল এন্টারপ্রাইজ — সাইট পাইপলাইন ও প্রেশার টেস্টিং' : 'SOHEL ENTERPRISE — Site Pipeline & Hydrostatic Pressure Testing' }}</span>
+        <div class="fixed inset-0 z-[500] bg-black/92 backdrop-blur-md p-3 sm:p-6 flex items-center justify-center">
+          <div class="se-card max-w-4xl w-full p-4 sm:p-5 space-y-4 border-[#d4af37]/40 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-[#d4af37]/20 pb-3 gap-3">
+              <h3 class="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2 min-w-0">
+                <mat-icon class="text-[#d4af37] shrink-0">smart_display</mat-icon>
+                <span class="truncate">{{ isBn() ? 'মেসার্স সোহেল এন্টারপ্রাইজ — প্রিমিয়াম শো-রিল' : 'SOHEL ENTERPRISE — Engineering Showreel' }}</span>
               </h3>
-              <button type="button" (click)="showVideoModal.set(false)" class="text-slate-400 hover:text-white" aria-label="Close modal">
+              <button type="button" (click)="showVideoModal.set(false)" class="text-slate-400 hover:text-white p-1 shrink-0" aria-label="Close modal">
                 <mat-icon>close</mat-icon>
               </button>
             </div>
-            <div class="aspect-video w-full rounded-xl overflow-hidden bg-black relative flex items-center justify-center border border-[#d4af37]/30">
-              <img src="/src/assets/images/bd_pump_testing_1797953647769.jpg" alt="Booster pump and pressure testing on Bangladesh building roof" referrerPolicy="no-referrer" class="w-full h-full object-cover" />
-              <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent flex items-end p-6">
-                <div class="space-y-1">
-                  <p class="text-sm font-bold text-white">{{ isBn() ? 'হাইড্রোস্ট্যাটিক প্রেশার টেস্টিং ও পাম্প স্টেশন' : 'Hydrostatic Pressure Testing & Pump Station' }}</p>
-                  <p class="text-xs text-slate-300">
-                    {{ isBn()
-                      ? 'প্রতিটি ওয়াশরুম কনসিল্ড লাইন ও বুস্টার পাম্প ডেলিভারির আগে প্রেশার মিটার দিয়ে লিক-মুক্ত নিশ্চিত করা হয়।'
-                      : 'Every concealed washroom line and rooftop booster manifold is pressure-gauged before handover.' }}
-                  </p>
-                </div>
-              </div>
+
+            <div class="aspect-video w-full rounded-xl overflow-hidden bg-black relative border border-[#d4af37]/30">
+              <video
+                class="w-full h-full object-cover"
+                src="/hero-showreel.mp4"
+                poster="/src/assets/images/hero_interior_basin_1798274627064.jpg"
+                controls
+                autoplay
+                muted
+                loop
+                playsinline>
+              </video>
             </div>
-            <div class="flex justify-end">
-              <button type="button" (click)="showVideoModal.set(false)" class="se-btn-secondary text-xs py-2 px-4">{{ isBn() ? 'বন্ধ করুন' : 'Close Preview' }}</button>
+
+            <!-- Thumbnail Reel Selector -->
+            <div class="grid grid-cols-4 sm:grid-cols-8 gap-2">
+              @for (scene of heroScenes; track scene.src; let i = $index) {
+                <button
+                  type="button"
+                  (click)="goToScene(i)"
+                  class="relative aspect-video rounded-lg overflow-hidden border transition-all focus:outline-none"
+                  [class]="activeScene() === i ? 'border-[#f4dc82] ring-2 ring-[#d4af37]/40' : 'border-[#d4af37]/15 opacity-60 hover:opacity-100'">
+                  <img [src]="scene.src" [alt]="scene.alt" referrerPolicy="no-referrer" class="w-full h-full object-cover" />
+                </button>
+              }
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button type="button" (click)="toggleReelPlay()" class="se-btn-secondary text-xs py-2 px-4 border-[#d4af37]/40 text-[#f4dc82]">
+                <mat-icon class="!text-base">{{ reelPlaying() ? 'pause' : 'play_arrow' }}</mat-icon>
+                <span>{{ reelPlaying() ? (isBn() ? 'বিরতি দিন' : 'Pause Reel') : (isBn() ? 'চালিয়ে যান' : 'Resume Reel') }}</span>
+              </button>
+              <div class="flex items-center gap-2">
+                <a href="#contact" (click)="showVideoModal.set(false)" class="se-btn-primary text-xs py-2 px-4">
+                  {{ isBn() ? 'সাইট পরিদর্শন বুক করুন' : 'Book Site Inspection' }}
+                </a>
+                <button type="button" (click)="showVideoModal.set(false)" class="se-btn-secondary text-xs py-2 px-4">{{ isBn() ? 'বন্ধ করুন' : 'Close Preview' }}</button>
+              </div>
             </div>
           </div>
         </div>
@@ -606,7 +783,7 @@ import { toBengaliDigits, translateStatusBn } from './plumbing-catalog';
             <a href="#tracker" class="hover:text-[#f4dc82] transition-colors">{{ isBn() ? 'ট্র্যাকিং' : 'Tracker' }}</a>
             <a routerLink="/card" class="hover:text-[#f4dc82] transition-colors">{{ isBn() ? 'ভিজিটিং কার্ড' : 'Digital Card' }}</a>
             <a routerLink="/verify" class="hover:text-[#f4dc82] transition-colors">{{ isBn() ? 'নথি যাচাই' : 'Verify Document' }}</a>
-            <a routerLink="/admin" class="text-[#f4dc82] font-semibold hover:underline transition-colors">{{ isBn() ? 'অ্যাডমিন ড্যাশবোর্ড লগইন' : 'Admin Login' }}</a>
+            <a routerLink="/portal" class="text-[#fde588] font-semibold hover:underline transition-colors">{{ isBn() ? 'গ্রাহক পোর্টাল' : 'Customer Portal' }}</a>
             <a href="#contact" class="hover:text-[#f4dc82] transition-colors">{{ isBn() ? 'যোগাযোগ' : 'Contact' }}</a>
           </div>
           <p class="text-[11px] text-slate-500">© {{ year }} SOHEL ENTERPRISE</p>
@@ -617,6 +794,9 @@ import { toBengaliDigits, translateStatusBn } from './plumbing-catalog';
 })
 export class LandingPageComponent {
   private readonly data = inject(ErpDataService);
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly destroyRef = inject(DestroyRef);
+  private reelTimer: ReturnType<typeof setInterval> | null = null;
 
   protected readonly year = new Date().getFullYear();
   protected readonly lang = signal<'bn' | 'en'>('bn');
@@ -628,6 +808,110 @@ export class LandingPageComponent {
   protected readonly selectedPhoto = signal<{
     src: string; alt: string; tagBn: string; tagEn: string; titleBn: string; titleEn: string; captionBn: string; captionEn: string;
   } | null>(null);
+
+  // Cinematic Auto-Playing Video-Like Hero Reel
+  protected readonly videoMode = signal(true);
+  protected readonly activeScene = signal(0);
+  protected readonly reelPlaying = signal(true);
+  protected readonly reelCycleKey = signal(0);
+  protected readonly heroScenes = [
+    {
+      src: '/src/assets/images/hero_interior_basin_1798274627064.jpg',
+      alt: 'Skilled Bangladeshi interior plumbing technician installing luxury white ceramic washbasin and brushed gold faucet',
+      motionClass: 'se-kb-a',
+      tagBn: 'ইন্টেরিয়র বেসিন ইনস্টলেশন',
+      tagEn: 'Interior Basin Fit-Out',
+      titleBn: 'মার্বেল ইন্টেরিয়রে লাক্সারি বেসিন ও ব্রাস মিক্সার ফিটিং',
+      titleEn: 'Luxury Marble Basin & Brushed Gold Mixer Fitting',
+      captionBn: 'দক্ষ কারিগরের নিখুঁত হাতে আধুনিক ওয়াশরুম ইন্টেরিয়র ও প্রিমিয়াম স্যানিটারি স্থাপন।',
+      captionEn: 'Precision interior washroom installation by our certified finishing technicians.',
+    },
+    {
+      src: '/src/assets/images/hero_interior_shower_1798274626329.jpg',
+      alt: 'Skilled technician fitting brushed brass rainfall showerhead and concealed thermostatic valve in dark marble bathroom',
+      motionClass: 'se-kb-b',
+      tagBn: 'কনসিল্ড শাওয়ার ফিনিশিং',
+      tagEn: 'Concealed Shower System',
+      titleBn: 'রেইন শাওয়ার, কনসিল্ড থার্মোস্ট্যাটিক ভালভ ও লাইটিং নিশ',
+      titleEn: 'Rainfall Shower & Concealed Thermostatic Valve Setup',
+      captionBn: 'ডার্ক স্লেট মার্বেলের ভেতরে গরম-ঠান্ডা পানির লিক-মুক্ত শাওয়ার সিস্টেম ও আধুনিক ফিনিশিং।',
+      captionEn: 'Architectural dark-marble shower enclosure fitted with precision brass controls.',
+    },
+    {
+      src: '/src/assets/images/hero_sohel_cinematic_1798273957263.jpg',
+      alt: 'Luxury modern architectural bathroom with illuminated brushed brass water manifold and slate stone basin',
+      motionClass: 'se-kb-c',
+      tagBn: 'প্রিমিয়াম হাইড্রোলিক প্রকৌশল',
+      tagEn: 'Luxury Hydraulic Engineering',
+      titleBn: 'আধুনিক ওয়াটার ইঞ্জিনিয়ারিং ও ব্রাস ম্যানিফোল্ড স্থাপত্য',
+      titleEn: 'Architectural Water Engineering & Brass Manifold Design',
+      captionBn: 'বিলাসবহুল আবাসিক ও বাণিজ্যিক ভবনের জন্য নিখুঁত কনসিল্ড পাইপলাইন ও নান্দনিক স্যানিটারি ফিনিশিং।',
+      captionEn: 'Precision concealed distribution systems crafted for modern residences and flagship towers.',
+    },
+    {
+      src: '/src/assets/images/bd_hero_pipeline_1797953647198.jpg',
+      alt: 'Bangladeshi plumber fitting uPVC and CPVC water supply pipe manifold on brick masonry wall',
+      motionClass: 'se-kb-b',
+      tagBn: 'সাইট পাইপলাইন স্থাপন',
+      tagEn: 'Site Pipeline Installation',
+      titleBn: 'ইটের দেয়ালে ইউপিভিসি ও সিপিভিসি মেইন সাপ্লাই লাইন',
+      titleEn: 'Main Water Supply Risers & Precision Alignment',
+      captionBn: 'স্পিরিট লেভেল ও পেশাদার যন্ত্রপাতির মাধ্যমে প্রতিটি রাইজার লাইনের নিখুঁত সংযোজন।',
+      captionEn: 'Spirit-leveled exterior supply risers fitted onto brick masonry under strict engineering alignment.',
+    },
+    {
+      src: '/src/assets/images/bd_washroom_piping_1797953645246.jpg',
+      alt: 'Bangladeshi plumber installing concealed washroom CPVC and PPR pipeline on brick wall',
+      motionClass: 'se-kb-c',
+      tagBn: 'কনসিল্ড ওয়াশরুম নেটওয়ার্ক',
+      tagEn: 'Concealed Washroom Piping',
+      titleBn: 'গরম ও ঠান্ডা পানির কনসিল্ড PPR ও ডাইভার্টার সেটিং',
+      titleEn: 'Hot & Cold Concealed PPR Piping & Diverter Valves',
+      captionBn: 'দেয়ালের ভেতর ব্রাস স্টপ কক ও হিট-ফিউশন জয়েন্ট দিয়ে আজীবন লিক-মুক্ত সুরক্ষা।',
+      captionEn: 'Thermal-fusion concealed lines and brass stop valves built for decades of leak-free service.',
+    },
+    {
+      src: '/src/assets/images/bd_basin_fitting_1797953645584.jpg',
+      alt: 'Bangladeshi sanitary plumber installing ceramic washbasin and chrome pillar tap',
+      motionClass: 'se-kb-a',
+      tagBn: 'স্যানিটারি ফিনিশিং',
+      tagEn: 'Sanitary Fit-Out',
+      titleBn: 'আধুনিক সিরামিক বেসিন, ক্রোম ট্যাপ ও মিক্সার ফিটিংস',
+      titleEn: 'Ceramic Washbasin & Chrome Pillar Tap Craftsmanship',
+      captionBn: 'টাইলসকৃত ওয়াশরুমে নিখুঁত অ্যাঙ্গেল স্টপ কক, ওয়েস্ট কাপলিং ও ঝকঝকে ফিনিশিং।',
+      captionEn: 'Laser-aligned cabinet basins, pillar cocks, and spotless tiled-wall mounting.',
+    },
+    {
+      src: '/src/assets/images/bd_commode_fitting_1797953648504.jpg',
+      alt: 'Bangladeshi plumber installing and sealing one-piece ceramic commode toilet in bathroom',
+      motionClass: 'se-kb-b',
+      tagBn: 'কমোড ও ওয়াটারপ্রুফ সিলিং',
+      tagEn: 'Commode & Sealing',
+      titleBn: 'ওয়ান-পিস কমোড, হেলথ ফসেট ও অ্যান্টি-ফাঙ্গাল সিলিং',
+      titleEn: 'One-Piece Commode Setup & Waterproof Silicone Seal',
+      captionBn: 'উন্নত গ্রেডের সিলিকন ওয়াটারপ্রুফ সিলিংসহ সম্পূর্ণ স্বাস্থ্যসম্মত ওয়াশরুম হস্তান্তর।',
+      captionEn: 'Flush-mounted commodes finished with anti-fungal silicone sealing and SS floor traps.',
+    },
+    {
+      src: '/src/assets/images/bd_pump_testing_1797953647769.jpg',
+      alt: 'Bangladeshi technician checking hydrostatic pressure gauge on rooftop booster pump and tank',
+      motionClass: 'se-kb-c',
+      tagBn: 'প্রেশার টেস্ট ও পাম্প',
+      tagEn: 'Pressure Testing & Pumps',
+      titleBn: 'বুস্টার পাম্প, ওভারহেড ট্যাংক ও হাইড্রোস্ট্যাটিক টেস্ট',
+      titleEn: 'Booster Pump Automation & Bar-Pressure Verification',
+      captionBn: 'হস্তান্তরের আগে প্রতিটি লাইন ডিজিটাল ও অ্যানালগ প্রেশার মিটারে পরীক্ষা করে সনদ প্রদান।',
+      captionEn: 'Documented bar-pressure trials across booster stations and overhead tanks before handover.',
+    },
+  ];
+  protected readonly currentHeroScene = computed(() => this.heroScenes[this.activeScene()] || this.heroScenes[0]);
+
+  constructor() {
+    if (isPlatformBrowser(this.platformId)) {
+      this.startReelTimer();
+      this.destroyRef.onDestroy(() => this.stopReelTimer());
+    }
+  }
 
   // Public Live Request Status Tracker
   protected trackQuery = '';
@@ -839,6 +1123,54 @@ export class LandingPageComponent {
     if (status === 'Contacted') return 'bg-[#d4af37]/15 border-[#d4af37]/40 text-[#f4dc82]';
     if (status === 'Cancelled') return 'bg-rose-500/15 border-rose-400/40 text-rose-300';
     return 'bg-amber-500/15 border-amber-400/40 text-amber-200';
+  }
+
+  private startReelTimer() {
+    this.stopReelTimer();
+    if (!isPlatformBrowser(this.platformId)) return;
+    this.reelTimer = setInterval(() => {
+      if (!this.reelPlaying()) return;
+      this.activeScene.update((idx) => (idx + 1) % this.heroScenes.length);
+      this.reelCycleKey.update((k) => k + 1);
+    }, 6000);
+  }
+
+  private stopReelTimer() {
+    if (this.reelTimer) {
+      clearInterval(this.reelTimer);
+      this.reelTimer = null;
+    }
+  }
+
+  formatSceneIndex(idx: number): string {
+    const padded = String(idx + 1).padStart(2, '0');
+    return this.isBn() ? toBengaliDigits(padded) : padded;
+  }
+
+  goToScene(idx: number) {
+    this.videoMode.set(false);
+    this.activeScene.set(((idx % this.heroScenes.length) + this.heroScenes.length) % this.heroScenes.length);
+    this.reelCycleKey.update((k) => k + 1);
+    if (this.reelPlaying()) this.startReelTimer();
+  }
+
+  nextScene() {
+    this.goToScene(this.activeScene() + 1);
+  }
+
+  prevScene() {
+    this.goToScene(this.activeScene() - 1);
+  }
+
+  toggleReelPlay() {
+    const next = !this.reelPlaying();
+    this.reelPlaying.set(next);
+    if (next) {
+      this.reelCycleKey.update((k) => k + 1);
+      this.startReelTimer();
+    } else {
+      this.stopReelTimer();
+    }
   }
 
   toggleVideoModal() {

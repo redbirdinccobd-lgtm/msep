@@ -407,9 +407,10 @@ export class VoiceControlPanelComponent implements OnInit {
       ? `Hello, I am ${this.draft.assistantName}, your executive ERP voice assistant for Sohel Enterprise.`
       : `আসসালামু আলাইকুম! আমি ${this.draft.assistantName}, সোহেল এন্টারপ্রাইজের ভয়েস সহকারী। অডিও সেটিংস ঠিকমতো কাজ করছে।`;
     try {
+      const headers = await this.fb.authHeaders({ 'Content-Type': 'application/json' });
       const resp = await fetch('/api/ai/tts', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           text: sampleText,
           language: this.draft.language,

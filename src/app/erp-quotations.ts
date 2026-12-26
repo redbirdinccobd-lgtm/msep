@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, input, output, signal, comp
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { calculateQuotationTotals, ErpCustomer, ErpDataService, ErpQuotation, QuotationLineItem } from './erp-data.service';
+import { calculateQuotationTotals, ErpCustomer, ErpDataService, ErpFinanceEntry, ErpQuotation, QuotationLineItem } from './erp-data.service';
 import { FirebaseService } from './firebase.service';
 import { NotificationService } from './notification.service';
 import { A4DocumentPayload } from './document-engine';
@@ -167,8 +167,10 @@ type BuilderTab = 'catalog' | 'scan' | 'summary';
                   <p class="text-emerald-300 tabular-nums" [class.font-mono]="!isBn()">৳{{ fmtMoney(q.advanceAmount) }}</p>
                 </div>
                 <div>
-                  <p class="text-[10px] text-slate-500">{{ isBn() ? 'আইটেম সংখ্যা' : 'Items' }}</p>
-                  <p class="text-slate-200 tabular-nums" [class.font-mono]="!isBn()">{{ isBn() ? bnDigits(q.items.length) + ' টি' : q.items.length }}</p>
+                  <p class="text-[10px] text-slate-500">{{ isBn() ? 'বাকি টাকা' : 'Balance Due' }}</p>
+                  <p class="font-bold tabular-nums" [class]="q.grandTotal > q.advanceAmount ? 'text-amber-300' : 'text-emerald-300'" [class.font-mono]="!isBn()">
+                    ৳{{ fmtMoney(Math.max(0, q.grandTotal - q.advanceAmount)) }}
+                  </p>
                 </div>
               </div>
 
@@ -184,6 +186,12 @@ type BuilderTab = 'catalog' | 'scan' | 'summary';
                 <button type="button" (click)="emitDoc(q, 'Invoice', false)" class="se-btn-secondary text-xs py-1.5 px-3">
                   {{ isBn() ? 'চালান / বিল' : 'Invoice' }}
                 </button>
+                @if (fb.canManageFinance() && q.grandTotal > q.advanceAmount) {
+                  <button type="button" (click)="openPaymentModal(q)" class="se-btn-secondary text-xs py-1.5 px-3 border-sky-400/45 text-sky-200">
+                    <mat-icon class="!text-sm">payments</mat-icon>
+                    <span>{{ isBn() ? 'পেমেন্ট ও রসিদ' : 'Payment & Receipt' }}</span>
+                  </button>
+                }
                 @if (fb.canManageQuotations() && q.status !== 'Approved') {
                   <button type="button" (click)="approveAndDeduct(q)" class="se-btn-secondary text-xs py-1.5 px-3 border-emerald-400/40 text-emerald-300">
                     <mat-icon class="!text-sm">check_circle</mat-icon>
@@ -193,6 +201,10 @@ type BuilderTab = 'catalog' | 'scan' | 'summary';
                 <button type="button" (click)="openSmsForQuotation(q, false)" class="se-btn-secondary text-xs py-1.5 px-3 border-emerald-400/35 text-emerald-200">
                   <mat-icon class="!text-sm">sms</mat-icon>
                   <span>{{ isBn() ? 'এসএমএস' : 'SMS' }}</span>
+                </button>
+                <button type="button" (click)="shareQuotationWhatsApp(q)" class="se-btn-secondary text-xs py-1.5 px-3 border-emerald-500/40 text-emerald-300">
+                  <mat-icon class="!text-sm">share</mat-icon>
+                  <span>{{ isBn() ? 'শেয়ার / হোয়াটসঅ্যাপ' : 'Share Link' }}</span>
                 </button>
                 @if (fb.canManageQuotations()) {
                   <button type="button" (click)="openForm(q, 'summary')" class="se-btn-secondary text-xs py-1.5 px-3">
@@ -207,6 +219,34 @@ type BuilderTab = 'catalog' | 'scan' | 'summary';
               </div>
             </div>
           }
+        </div>
+      }
+
+      @if (shareDialog(); as s) {
+        <div class="fixed inset-0 z-[480] bg-slate-950/85 backdrop-blur-sm p-4 flex items-center justify-center">
+          <div class="se-card max-w-md w-full p-5 space-y-4 border-[#d4af37]/35">
+            <div class="flex items-center justify-between border-b border-[#d4af37]/15 pb-3">
+              <h3 class="text-sm font-bold text-slate-100 flex items-center gap-2">
+                <mat-icon class="text-emerald-300 !text-lg">share</mat-icon>
+                <span>{{ isBn() ? '৩ দিন মেয়াদি শেয়ার লিংক' : '3-Day Shareable Link' }}</span>
+              </h3>
+              <button type="button" (click)="shareDialog.set(null)" class="text-slate-400 hover:text-white" aria-label="Close share dialog">
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+            <p class="text-xs text-slate-300">{{ s.title }} <span class="text-[#f4dc82] font-mono">({{ s.refNo }})</span></p>
+            <input type="text" readonly [value]="s.url" class="se-input font-mono text-[11px]" aria-label="Share URL" />
+            <div class="flex flex-wrap gap-2 justify-end">
+              <button type="button" (click)="copyShareUrl(s.url)" class="se-btn-secondary text-xs py-2 px-3">
+                <mat-icon class="!text-sm">content_copy</mat-icon>
+                <span>{{ isBn() ? 'লিংক কপি' : 'Copy Link' }}</span>
+              </button>
+              <a [href]="s.waUrl" target="_blank" rel="noopener noreferrer" class="se-btn-primary text-xs py-2 px-3">
+                <mat-icon class="!text-sm">send</mat-icon>
+                <span>{{ isBn() ? 'হোয়াটসঅ্যাপে পাঠান' : 'Send on WhatsApp' }}</span>
+              </a>
+            </div>
+          </div>
         </div>
       }
 
@@ -673,6 +713,57 @@ type BuilderTab = 'catalog' | 'scan' | 'summary';
         </div>
       }
 
+      @if (paymentTarget(); as q) {
+        <div class="fixed inset-0 z-[460] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+          <div class="se-card max-w-md w-full p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-[#d4af37]/15 pb-3">
+              <div>
+                <h3 class="text-base font-bold text-slate-100">{{ isBn() ? 'পেমেন্ট গ্রহণ ও রসিদ তৈরি' : 'Record Payment & Issue Receipt' }}</h3>
+                <p class="text-[11px] text-[#f4dc82]">{{ q.refNo }} · {{ q.customerName }}</p>
+              </div>
+              <button type="button" (click)="paymentTarget.set(null)" class="text-slate-400"><mat-icon>close</mat-icon></button>
+            </div>
+            <div class="rounded-xl bg-[#080e1a] border border-[#d4af37]/15 p-3 text-xs space-y-1">
+              <div class="flex justify-between"><span class="text-slate-400">{{ isBn() ? 'মোট বিল:' : 'Grand Total:' }}</span><span class="font-mono text-slate-100">৳{{ q.grandTotal | number:'1.0-0' }}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">{{ isBn() ? 'পূর্বে জমা:' : 'Previously Paid:' }}</span><span class="font-mono text-emerald-300">৳{{ q.advanceAmount | number:'1.0-0' }}</span></div>
+              <div class="flex justify-between border-t border-[#d4af37]/12 pt-1 font-bold"><span class="text-slate-200">{{ isBn() ? 'বাকি প্রদেয়:' : 'Balance Due:' }}</span><span class="font-mono text-amber-300">৳{{ Math.max(0, q.grandTotal - q.advanceAmount) | number:'1.0-0' }}</span></div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label for="qp-amt" class="text-slate-300 font-semibold block mb-1">{{ isBn() ? 'জমার পরিমাণ (টাকা)' : 'Amount (BDT)' }} *</label>
+                <input id="qp-amt" type="number" min="1" [(ngModel)]="paymentForm.amount" class="se-input font-mono" />
+              </div>
+              <div>
+                <label for="qp-method" class="text-slate-300 font-semibold block mb-1">{{ isBn() ? 'পেমেন্ট মাধ্যম' : 'Method' }}</label>
+                <select id="qp-method" [(ngModel)]="paymentForm.paymentMethod" class="se-input">
+                  <option value="Cash">Cash</option>
+                  <option value="bKash">bKash</option>
+                  <option value="Nagad">Nagad</option>
+                  <option value="Bank">Bank</option>
+                  <option value="Check">Check</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label for="qp-date" class="text-slate-300 font-semibold block mb-1">{{ isBn() ? 'তারিখ' : 'Date' }}</label>
+                <input id="qp-date" type="date" [(ngModel)]="paymentForm.date" class="se-input font-mono" />
+              </div>
+              <div>
+                <label for="qp-note" class="text-slate-300 font-semibold block mb-1">{{ isBn() ? 'মন্তব্য' : 'Remarks' }}</label>
+                <input id="qp-note" type="text" [(ngModel)]="paymentForm.note" class="se-input" />
+              </div>
+            </div>
+            <div class="flex justify-end gap-2">
+              <button type="button" (click)="paymentTarget.set(null)" class="se-btn-secondary text-xs">{{ isBn() ? 'বাতিল' : 'Cancel' }}</button>
+              <button type="button" [disabled]="recordingPayment()" (click)="submitQuotationPayment()" class="se-btn-primary text-xs">
+                {{ recordingPayment() ? '...' : (isBn() ? 'সেভ ও রসিদ প্রিন্ট' : 'Post & Open A4 Receipt') }}
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+
       @if (smsTarget(); as sms) {
         <app-sms-composer [data]="sms" (closed)="smsTarget.set(null)" />
       }
@@ -699,8 +790,14 @@ export class ErpQuotationsComponent {
   protected saveNewCustomerToCrm = true;
 
   protected editingId = '';
+  protected readonly Math = Math;
   protected readonly showForm = signal(false);
   protected readonly confirmDelete = signal<ErpQuotation | null>(null);
+  protected readonly paymentTarget = signal<ErpQuotation | null>(null);
+  protected readonly recordingPayment = signal(false);
+  protected paymentForm: { amount: number; paymentMethod: ErpFinanceEntry['paymentMethod']; date: string; note: string } = {
+    amount: 0, paymentMethod: 'Cash', date: new Date().toISOString().slice(0, 10), note: '',
+  };
   protected readonly smsTarget = signal<SmsComposerPayload | null>(null);
   protected form: Omit<ErpQuotation, 'id' | 'createdBy'> = this.emptyForm();
 
@@ -1005,9 +1102,10 @@ export class ErpQuotationsComponent {
   private async runExtraction(dataUrl: string, mimeType: string) {
     this.scanning.set(true);
     try {
+      const headers = await this.fb.authHeaders({ 'Content-Type': 'application/json' });
       const resp = await fetch('/api/ai/extract-items', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ fileBase64: dataUrl, mimeType }),
       });
       const json = (await resp.json()) as {
@@ -1313,5 +1411,132 @@ export class ErpQuotationsComponent {
     } catch {
       this.notify.error(this.isBn() ? 'নথি তৈরি করা যায়নি।' : 'Failed to issue document.');
     }
+  }
+
+  openPaymentModal(q: ErpQuotation) {
+    const due = Math.max(0, q.grandTotal - q.advanceAmount);
+    this.paymentForm = {
+      amount: due,
+      paymentMethod: 'Cash',
+      date: new Date().toISOString().slice(0, 10),
+      note: '',
+    };
+    this.paymentTarget.set(q);
+  }
+
+  async submitQuotationPayment() {
+    const q = this.paymentTarget();
+    const amount = Number(this.paymentForm.amount) || 0;
+    if (!q || amount <= 0) {
+      this.notify.warning(this.isBn() ? 'সঠিক টাকার পরিমাণ দিন।' : 'Enter a valid payment amount.');
+      return;
+    }
+    this.recordingPayment.set(true);
+    try {
+      const res = await this.data.recordQuotationPaymentAndReceipt({
+        quotation: q,
+        amount,
+        paymentMethod: this.paymentForm.paymentMethod,
+        date: this.paymentForm.date,
+        note: this.paymentForm.note,
+      });
+      const s = this.data.settings();
+      this.paymentTarget.set(null);
+      this.notify.success(
+        this.isBn()
+          ? `পেমেন্ট ৳${amount} গ্রহণ সম্পন্ন ও রসিদ (${res.receipt.refNo}) তৈরি হয়েছে।`
+          : `Payment ৳${amount} posted! Opening receipt ${res.receipt.refNo}.`,
+      );
+      this.openDoc.emit({
+        refNo: res.receipt.refNo,
+        docType: 'Payment Receipt',
+        language: this.lang(),
+        title: res.receipt.title,
+        issuedAt: res.receipt.issuedAt,
+        status: res.receipt.status,
+        checksum: res.receipt.checksum,
+        partyName: q.customerName,
+        partyPhone: q.customerPhone,
+        partyAddress: q.customerAddress,
+        projectName: q.projectName,
+        notes: this.paymentForm.note || `Payment via ${this.paymentForm.paymentMethod} against ${q.refNo}`,
+        rows: [
+          {
+            label: this.isBn() ? `পেমেন্ট গ্রহণ (${this.paymentForm.paymentMethod}) — ${q.refNo}` : `Payment Received (${this.paymentForm.paymentMethod}) — ${q.refNo}`,
+            category: 'Customer Payment',
+            qty: 1,
+            unit: 'tx',
+            rate: amount,
+            total: amount,
+          },
+        ],
+        subtotal: q.grandTotal,
+        grandTotal: q.grandTotal,
+        advanceAmount: res.newAdvance,
+        balanceDue: res.newBalance,
+        companyName: s.companyName,
+        companyAddress: s.address,
+        companyPhone: s.phone,
+        companyEmail: s.email,
+      });
+    } catch {
+      this.notify.error(this.isBn() ? 'পেমেন্ট সেভ করা যায়নি।' : 'Failed to record payment.');
+    } finally {
+      this.recordingPayment.set(false);
+    }
+  }
+
+  protected readonly shareDialog = signal<{ refNo: string; title: string; url: string; waUrl: string } | null>(null);
+
+  private utf8ToBase64(text: string): string {
+    const bytes = new TextEncoder().encode(text);
+    let binary = '';
+    bytes.forEach((b) => { binary += String.fromCharCode(b); });
+    return btoa(binary);
+  }
+
+  async copyShareUrl(url: string) {
+    if (!isPlatformBrowser(this.platformId)) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        this.notify.success(this.isBn() ? 'লিংক কপি হয়েছে।' : 'Share link copied.');
+      }
+    } catch {
+      this.notify.warning(this.isBn() ? 'বক্স থেকে লিংকটি কপি করুন।' : 'Please copy the URL manually.');
+    }
+  }
+
+  async shareQuotationWhatsApp(q: ErpQuotation) {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const totals = calculateQuotationTotals(q);
+    const expiresAt = Date.now() + 3 * 24 * 60 * 60 * 1000;
+    const payload = {
+      refNo: q.refNo,
+      title: q.title,
+      customerName: q.customerName,
+      customerPhone: q.customerPhone,
+      issuedAt: new Date().toISOString().slice(0, 10),
+      expiresAt,
+      grandTotal: totals.grandTotal,
+      advanceAmount: totals.advance,
+      balanceDue: totals.balanceDue,
+      items: q.items.map((it) => ({
+        description: it.description,
+        quantity: it.quantity,
+        unit: it.unit,
+        unitRate: it.unitRate,
+      })),
+    };
+    const encoded = this.utf8ToBase64(JSON.stringify(payload));
+    const url = `${window.location.origin}/share?data=${encodeURIComponent(encoded)}`;
+    const phone = (q.customerPhone || '').replace(/[^\d]/g, '');
+    const waPhone = phone.startsWith('88') ? phone : phone.startsWith('01') ? `88${phone}` : phone;
+    const msg = this.isBn()
+      ? `মেসার্স সোহেল এন্টারপ্রাইজ — কোটেশন (${q.refNo})\nমোট: ৳${totals.grandTotal.toLocaleString('en-US')}\nলিংক (৩ দিন সক্রিয়): ${url}`
+      : `SOHEL ENTERPRISE — Quotation (${q.refNo})\nTotal: BDT ${totals.grandTotal.toLocaleString('en-US')}\nLink (valid 3 days): ${url}`;
+    const waUrl = waPhone ? `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    this.shareDialog.set({ refNo: q.refNo, title: q.title, url, waUrl });
+    await this.copyShareUrl(url);
   }
 }

@@ -27,7 +27,21 @@ class ChunkRecoveryErrorHandler implements ErrorHandler {
         const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || '0');
         if (Date.now() - last > 15000) {
           sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
-          window.location.reload();
+          const tasks: Promise<unknown>[] = [];
+          if ('caches' in window) {
+            tasks.push(
+              caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).catch(() => undefined)
+            );
+          }
+          if ('serviceWorker' in navigator) {
+            tasks.push(
+              navigator.serviceWorker
+                .getRegistrations()
+                .then((regs) => Promise.all(regs.map((r) => r.update().catch(() => undefined))))
+                .catch(() => undefined)
+            );
+          }
+          Promise.all(tasks).finally(() => window.location.reload());
           return;
         }
       } catch {

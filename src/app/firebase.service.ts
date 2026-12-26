@@ -145,6 +145,21 @@ export class FirebaseService {
     } finally { this.isSigningIn.set(false); }
   }
 
+  async getIdToken(forceRefresh = false): Promise<string | null> {
+    const user = this.authInstance?.currentUser;
+    if (!user) return null;
+    try {
+      return await user.getIdToken(forceRefresh);
+    } catch {
+      return null;
+    }
+  }
+
+  async authHeaders(extra: Record<string, string> = {}): Promise<Record<string, string>> {
+    const token = await this.getIdToken();
+    return token ? { ...extra, Authorization: `Bearer ${token}` } : { ...extra };
+  }
+
   async logout(): Promise<void> { if (!this.authInstance) return; await signOut(this.authInstance); this.profile.set(null); }
 
   handleFirestoreError(error: unknown, operationType: OperationType, path: string | null, rethrow = true): void {

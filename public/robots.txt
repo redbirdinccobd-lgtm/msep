@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Allow: /portal
+Allow: /verify
+Allow: /card
+Disallow: /admin
+Disallow: /api/

@@ -1,51 +1,51 @@
 {
+  "id": "/",
   "name": "SOHEL ENTERPRISE ERP",
   "short_name": "SOHEL ERP",
-  "theme_color": "#050811",
-  "background_color": "#050811",
-  "display": "standalone",
-  "scope": "/",
+  "description": "মেসার্স সোহেল এন্টারপ্রাইজ — Plumbing & Sanitary Engineering ERP, Quotations, Checklists, and Asha Live Voice AI.",
   "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#040814",
+  "background_color": "#040814",
+  "categories": ["business", "productivity", "utilities"],
+  "lang": "bn",
+  "dir": "ltr",
   "icons": [
     {
-      "src": "assets/icons/icon-72x72.png",
-      "sizes": "72x72",
-      "type": "image/png"
-    },
-    {
-      "src": "assets/icons/icon-96x96.png",
-      "sizes": "96x96",
-      "type": "image/png"
-    },
-    {
-      "src": "assets/icons/icon-128x128.png",
-      "sizes": "128x128",
-      "type": "image/png"
-    },
-    {
-      "src": "assets/icons/icon-144x144.png",
-      "sizes": "144x144",
-      "type": "image/png"
-    },
-    {
-      "src": "assets/icons/icon-152x152.png",
-      "sizes": "152x152",
-      "type": "image/png"
-    },
-    {
-      "src": "assets/icons/icon-192x192.png",
+      "src": "/icons/pwa-192x192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "assets/icons/icon-384x384.png",
-      "sizes": "384x384",
-      "type": "image/png"
-    },
-    {
-      "src": "assets/icons/icon-512x512.png",
+      "src": "/icons/pwa-512x512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Customer Portal",
+      "short_name": "Portal",
+      "description": "Track service requests and verify documents",
+      "url": "/portal",
+      "icons": [{ "src": "/icons/pwa-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Digital Business Card",
+      "short_name": "Card",
+      "description": "Open SOHEL ENTERPRISE Digital Card",
+      "url": "/card",
+      "icons": [{ "src": "/icons/pwa-192x192.png", "sizes": "192x192" }]
     }
   ]
 }

@@ -365,6 +365,172 @@ const DEFAULT_CHECKLIST_ITEMS: ChecklistItem[] = [
         </table>
       </div>
 
+      <!-- Digital Delivery Signature Area -->
+      <section class="se-card p-4 sm:p-5 space-y-4 border-[#d4af37]/25" aria-label="Delivery digital signatures">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#d4af37]/15 pb-3">
+          <div class="flex items-center gap-2">
+            <mat-icon class="text-[#f4dc82]">draw</mat-icon>
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-100">
+                ডেলিভারি ডিজিটাল স্বাক্ষর (Delivery Signatures Upon Handover)
+              </h3>
+              <p class="text-[11px] text-slate-400">
+                মালামাল হস্তান্তরের সময় স্টোর ম্যানেজার এবং গ্রাহক বা টেকনিশিয়ানের স্বাক্ষর ও তারিখ যুক্ত করুন (স্বয়ংক্রিয়ভাবে A4 PDF-এ যুক্ত হবে)
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            (click)="resetDeliverySignatures()"
+            class="se-btn-secondary text-[11px] py-1.5 px-3">
+            <mat-icon class="!text-sm">restart_alt</mat-icon>
+            <span>Clear All</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Store Manager Signature Card -->
+          <div class="rounded-xl bg-[#080e1a] border border-[#d4af37]/20 p-3.5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <p class="text-xs font-bold text-[#f4dc82]">স্টোর ম্যানেজার (Store Manager)</p>
+                <p class="text-[10px] text-slate-400">মালামাল সরবরাহকারী / Dispatched By</p>
+              </div>
+              @if (managerSig().dataUrl) {
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/35 text-emerald-300">Signed</span>
+              }
+            </div>
+
+            <div class="relative rounded-lg overflow-hidden border border-slate-600/70 bg-white">
+              <canvas
+                #managerCanvas
+                width="420"
+                height="130"
+                class="w-full h-[120px] touch-none cursor-crosshair block"
+                (pointerdown)="startDraw('manager', $event, managerCanvas)"
+                (pointermove)="drawStroke('manager', $event, managerCanvas)"
+                (pointerup)="endDraw('manager', managerCanvas)"
+                (pointerleave)="endDraw('manager', managerCanvas)"></canvas>
+              @if (managerSig().dataUrl && !drawingActive().manager) {
+                <img [src]="managerSig().dataUrl" alt="Saved Store Manager signature" class="pointer-events-none absolute inset-0 w-full h-full object-contain bg-white" />
+              }
+              @if (!managerSig().dataUrl) {
+                <span class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-400 select-none">
+                  এখানে আঙুল বা মাউস দিয়ে স্বাক্ষর করুন (Sign here)
+                </span>
+              }
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <div>
+                <label for="sig-mgr-name" class="text-[10px] font-semibold text-slate-400 block mb-1">নাম (Manager Name)</label>
+                <input
+                  id="sig-mgr-name"
+                  type="text"
+                  [ngModel]="managerSig().name"
+                  (ngModelChange)="updateSigMeta('manager', 'name', $event)"
+                  placeholder="স্টোর ম্যানেজারের নাম"
+                  class="se-input py-1.5 text-xs" />
+              </div>
+              <div>
+                <label for="sig-mgr-date" class="text-[10px] font-semibold text-slate-400 block mb-1">তারিখ (Delivery Date)</label>
+                <input
+                  id="sig-mgr-date"
+                  type="date"
+                  [ngModel]="managerSig().date"
+                  (ngModelChange)="updateSigMeta('manager', 'date', $event)"
+                  class="se-input py-1.5 text-xs font-mono" />
+              </div>
+            </div>
+            <div class="flex justify-end">
+              <button
+                type="button"
+                (click)="clearSignature('manager', managerCanvas)"
+                class="text-[11px] font-semibold text-rose-300 hover:text-rose-200 inline-flex items-center gap-1">
+                <mat-icon class="!text-sm">ink_eraser</mat-icon>
+                <span>Clear Signature</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Customer / Technician Signature Card -->
+          <div class="rounded-xl bg-[#080e1a] border border-[#d4af37]/20 p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p class="text-xs font-bold text-[#f4dc82]">গ্রাহক / টেকনিশিয়ান (Received By)</p>
+                <p class="text-[10px] text-slate-400">মালামাল গ্রহণকারী / Sign &amp; Date Upon Delivery</p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <select
+                  aria-label="Receiver role"
+                  [ngModel]="receiverRole()"
+                  (ngModelChange)="setReceiverRole($event)"
+                  class="bg-[#0f172a] border border-[#d4af37]/30 rounded-lg px-2 py-1 text-[10px] font-bold text-slate-200">
+                  <option value="customer">গ্রাহক (Customer)</option>
+                  <option value="technician">টেকনিশিয়ান (Technician)</option>
+                </select>
+                @if (receiverSig().dataUrl) {
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/35 text-emerald-300">Signed</span>
+                }
+              </div>
+            </div>
+
+            <div class="relative rounded-lg overflow-hidden border border-slate-600/70 bg-white">
+              <canvas
+                #receiverCanvas
+                width="420"
+                height="130"
+                class="w-full h-[120px] touch-none cursor-crosshair block"
+                (pointerdown)="startDraw('receiver', $event, receiverCanvas)"
+                (pointermove)="drawStroke('receiver', $event, receiverCanvas)"
+                (pointerup)="endDraw('receiver', receiverCanvas)"
+                (pointerleave)="endDraw('receiver', receiverCanvas)"></canvas>
+              @if (receiverSig().dataUrl && !drawingActive().receiver) {
+                <img [src]="receiverSig().dataUrl" alt="Saved receiver signature" class="pointer-events-none absolute inset-0 w-full h-full object-contain bg-white" />
+              }
+              @if (!receiverSig().dataUrl) {
+                <span class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-400 select-none">
+                  এখানে আঙুল বা মাউস দিয়ে স্বাক্ষর করুন (Sign here)
+                </span>
+              }
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <div>
+                <label for="sig-rcv-name" class="text-[10px] font-semibold text-slate-400 block mb-1">
+                  নাম ({{ receiverRole() === 'customer' ? 'Customer Name' : 'Technician Name' }})
+                </label>
+                <input
+                  id="sig-rcv-name"
+                  type="text"
+                  [ngModel]="receiverSig().name"
+                  (ngModelChange)="updateSigMeta('receiver', 'name', $event)"
+                  [placeholder]="receiverRole() === 'customer' ? 'গ্রাহকের নাম' : 'টেকনিশিয়ানের নাম'"
+                  class="se-input py-1.5 text-xs" />
+              </div>
+              <div>
+                <label for="sig-rcv-date" class="text-[10px] font-semibold text-slate-400 block mb-1">তারিখ (Delivery Date)</label>
+                <input
+                  id="sig-rcv-date"
+                  type="date"
+                  [ngModel]="receiverSig().date"
+                  (ngModelChange)="updateSigMeta('receiver', 'date', $event)"
+                  class="se-input py-1.5 text-xs font-mono" />
+              </div>
+            </div>
+            <div class="flex justify-end">
+              <button
+                type="button"
+                (click)="clearSignature('receiver', receiverCanvas)"
+                class="text-[11px] font-semibold text-rose-300 hover:text-rose-200 inline-flex items-center gap-1">
+                <mat-icon class="!text-sm">ink_eraser</mat-icon>
+                <span>Clear Signature</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- Add New Finishing Item Modal -->
       @if (showAddModal()) {
         <div class="fixed inset-0 z-[400] bg-black/85 backdrop-blur-sm p-4 flex items-center justify-center">
@@ -469,6 +635,13 @@ export class ErpChecklistComponent {
 
   private readonly alertTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly lastAlertSignature = new Map<string, string>();
+  private readonly sigStorageKey = 'se_checklist_signatures_v1';
+  private readonly drawingState: Record<'manager' | 'receiver', boolean> = { manager: false, receiver: false };
+  readonly drawingActive = signal<{ manager: boolean; receiver: boolean }>({ manager: false, receiver: false });
+
+  readonly receiverRole = signal<'customer' | 'technician'>(this.loadSavedSignatures().receiverRole);
+  readonly managerSig = signal<{ name: string; date: string; dataUrl: string }>(this.loadSavedSignatures().manager);
+  readonly receiverSig = signal<{ name: string; date: string; dataUrl: string }>(this.loadSavedSignatures().receiver);
 
   protected newItem: Omit<ChecklistItem, 'id' | 'status'> = {
     category: 'Water Supply', name: '', bengaliName: '', qty: 1, unit: 'pcs', unitPrice: 500, materialId: '',
@@ -993,11 +1166,169 @@ export class ErpChecklistComponent {
       }),
       subtotal: total,
       grandTotal: total,
+      deliverySignatures: {
+        storeManager: {
+          name: this.managerSig().name.trim(),
+          roleLabel: 'স্টোর ম্যানেজার (Store Manager)',
+          date: this.managerSig().date,
+          dataUrl: this.managerSig().dataUrl,
+        },
+        receiver: {
+          name: this.receiverSig().name.trim(),
+          roleLabel:
+            this.receiverRole() === 'customer'
+              ? 'গ্রাহক / গ্রহণকারী (Customer)'
+              : 'টেকনিশিয়ান / গ্রহণকারী (Technician)',
+          date: this.receiverSig().date,
+          dataUrl: this.receiverSig().dataUrl,
+        },
+      },
       companyName: s.companyName || 'মেসার্স সোহেল এন্টারপ্রাইজ',
       companyAddress: s.address || 'ফরিদপুর সদর উপজেলা, ফরিদপুর, বাংলাদেশ',
       companyPhone: s.phone || '+880 1721-645608',
       companyEmail: s.email || 'connect.info@gmail.com',
     };
+  }
+
+  private loadSavedSignatures(): {
+    receiverRole: 'customer' | 'technician';
+    manager: { name: string; date: string; dataUrl: string };
+    receiver: { name: string; date: string; dataUrl: string };
+  } {
+    const today = new Date().toISOString().slice(0, 10);
+    const fallback: {
+      receiverRole: 'customer' | 'technician';
+      manager: { name: string; date: string; dataUrl: string };
+      receiver: { name: string; date: string; dataUrl: string };
+    } = {
+      receiverRole: 'customer',
+      manager: { name: '', date: today, dataUrl: '' },
+      receiver: { name: '', date: today, dataUrl: '' },
+    };
+    if (!isPlatformBrowser(this.platformId)) return fallback;
+    try {
+      const raw = localStorage.getItem(this.sigStorageKey);
+      if (!raw) return fallback;
+      const p = JSON.parse(raw) as Partial<typeof fallback>;
+      return {
+        receiverRole: p.receiverRole === 'technician' ? 'technician' : 'customer',
+        manager: {
+          name: String(p.manager?.name || ''),
+          date: String(p.manager?.date || today),
+          dataUrl: String(p.manager?.dataUrl || ''),
+        },
+        receiver: {
+          name: String(p.receiver?.name || ''),
+          date: String(p.receiver?.date || today),
+          dataUrl: String(p.receiver?.dataUrl || ''),
+        },
+      };
+    } catch {
+      return fallback;
+    }
+  }
+
+  private persistSignatures() {
+    if (!isPlatformBrowser(this.platformId)) return;
+    try {
+      localStorage.setItem(
+        this.sigStorageKey,
+        JSON.stringify({
+          receiverRole: this.receiverRole(),
+          manager: this.managerSig(),
+          receiver: this.receiverSig(),
+        }),
+      );
+    } catch {
+      /* ignore quota */
+    }
+  }
+
+  setReceiverRole(role: 'customer' | 'technician') {
+    this.receiverRole.set(role);
+    this.persistSignatures();
+  }
+
+  updateSigMeta(which: 'manager' | 'receiver', field: 'name' | 'date', value: string) {
+    if (which === 'manager') {
+      this.managerSig.update((s) => ({ ...s, [field]: value }));
+    } else {
+      this.receiverSig.update((s) => ({ ...s, [field]: value }));
+    }
+    this.persistSignatures();
+  }
+
+  private getCanvasPoint(ev: PointerEvent, canvas: HTMLCanvasElement): { x: number; y: number } {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((ev.clientX - rect.left) / Math.max(1, rect.width)) * canvas.width,
+      y: ((ev.clientY - rect.top) / Math.max(1, rect.height)) * canvas.height,
+    };
+  }
+
+  startDraw(which: 'manager' | 'receiver', ev: PointerEvent, canvas: HTMLCanvasElement) {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    canvas.setPointerCapture?.(ev.pointerId);
+    const saved = which === 'manager' ? this.managerSig().dataUrl : this.receiverSig().dataUrl;
+    if (saved && !this.drawingState[which]) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    this.drawingState[which] = true;
+    this.drawingActive.update((s) => ({ ...s, [which]: true }));
+    const pt = this.getCanvasPoint(ev, canvas);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(pt.x, pt.y);
+  }
+
+  drawStroke(which: 'manager' | 'receiver', ev: PointerEvent, canvas: HTMLCanvasElement) {
+    if (!this.drawingState[which]) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const pt = this.getCanvasPoint(ev, canvas);
+    ctx.lineTo(pt.x, pt.y);
+    ctx.stroke();
+  }
+
+  endDraw(which: 'manager' | 'receiver', canvas: HTMLCanvasElement) {
+    if (!this.drawingState[which]) return;
+    this.drawingState[which] = false;
+    this.drawingActive.update((s) => ({ ...s, [which]: false }));
+    const dataUrl = canvas.toDataURL('image/png');
+    if (which === 'manager') {
+      this.managerSig.update((s) => ({ ...s, dataUrl }));
+    } else {
+      this.receiverSig.update((s) => ({ ...s, dataUrl }));
+    }
+    this.persistSignatures();
+  }
+
+  clearSignature(which: 'manager' | 'receiver', canvas: HTMLCanvasElement) {
+    const ctx = canvas.getContext('2d');
+    ctx?.clearRect(0, 0, canvas.width, canvas.height);
+    if (which === 'manager') {
+      this.managerSig.update((s) => ({ ...s, dataUrl: '' }));
+    } else {
+      this.receiverSig.update((s) => ({ ...s, dataUrl: '' }));
+    }
+    this.persistSignatures();
+  }
+
+  resetDeliverySignatures() {
+    const today = new Date().toISOString().slice(0, 10);
+    this.managerSig.set({ name: '', date: today, dataUrl: '' });
+    this.receiverSig.set({ name: '', date: today, dataUrl: '' });
+    if (isPlatformBrowser(this.platformId)) {
+      document.querySelectorAll<HTMLCanvasElement>('section[aria-label="Delivery digital signatures"] canvas').forEach((c) => {
+        c.getContext('2d')?.clearRect(0, 0, c.width, c.height);
+      });
+    }
+    this.persistSignatures();
+    this.notify.success('Delivery signatures cleared.');
   }
 
   async exportAutoPdf() {

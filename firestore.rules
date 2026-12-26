@@ -608,6 +608,103 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    function isValidPurchaseOrder(data) {
+      return data.keys().hasAll(['poNo', 'supplierId', 'supplierName', 'items', 'totalAmount', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'poNo', 'supplierId', 'supplierName', 'projectId', 'projectName',
+          'items', 'grnHistory', 'totalAmount', 'receivedAmount', 'status', 'notes',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isRequiredString(data.poNo, 60)
+        && isRequiredString(data.supplierId, 128)
+        && isRequiredString(data.supplierName, 160)
+        && (!('projectId' in data) || isShortString(data.projectId, 128))
+        && (!('projectName' in data) || isShortString(data.projectName, 160))
+        && (data.items is list && data.items.size() <= 100)
+        && (!('grnHistory' in data) || (data.grnHistory is list && data.grnHistory.size() <= 50))
+        && isNonNegNumber(data.totalAmount, 1000000000)
+        && (!('receivedAmount' in data) || isNonNegNumber(data.receivedAmount, 1000000000))
+        && data.status in ['Draft', 'Ordered', 'Partially Received', 'Received', 'Cancelled']
+        && (!('notes' in data) || isShortString(data.notes, 1000))
+        && isRequiredString(data.createdBy, 128);
+    }
+
+    match /purchaseOrders/{poId} {
+      allow get, list: if isStaff();
+      allow create: if isValidId(poId) && hasRole(['manager', 'supervisor', 'accountant'])
+        && isValidPurchaseOrder(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(poId) && hasRole(['manager', 'supervisor', 'accountant'])
+        && isValidPurchaseOrder(request.resource.data)
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(poId);
+    }
+
+    function isValidLeaveRequest(data) {
+      return data.keys().hasAll(['workerUid', 'workerName', 'dateFrom', 'dateTo', 'reason', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['workerUid', 'workerId', 'workerName', 'dateFrom', 'dateTo', 'days', 'reason', 'status', 'reviewedBy', 'reviewNote', 'createdAt', 'updatedAt'])
+        && isRequiredString(data.workerUid, 128)
+        && (!('workerId' in data) || isShortString(data.workerId, 128))
+        && isRequiredString(data.workerName, 140)
+        && isRequiredString(data.dateFrom, 20)
+        && isRequiredString(data.dateTo, 20)
+        && (!('days' in data) || isNonNegNumber(data.days, 365))
+        && isRequiredString(data.reason, 500)
+        && data.status in ['Pending', 'Approved', 'Rejected']
+        && (!('reviewedBy' in data) || isShortString(data.reviewedBy, 140))
+        && (!('reviewNote' in data) || isShortString(data.reviewNote, 300));
+    }
+
+    match /leaveRequests/{reqId} {
+      allow get, list: if isStaff() || (hasRole(['worker']) && resource.data.workerUid == request.auth.uid);
+      allow create: if isValidId(reqId) && (isStaff() || hasRole(['worker']))
+        && isValidLeaveRequest(request.resource.data)
+        && request.resource.data.workerUid == request.auth.uid
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(reqId) && hasRole(['manager'])
+        && isValidLeaveRequest(request.resource.data)
+        && request.resource.data.workerUid == resource.data.workerUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(reqId);
+    }
+
+    function isValidAiApproval(data) {
+      return data.keys().hasAll(['kind', 'title', 'summary', 'payloadJson', 'status', 'requestedBy', 'requestedByName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['kind', 'title', 'summary', 'payloadJson', 'status', 'requestedBy', 'requestedByName', 'reviewedBy', 'reviewNote', 'createdAt', 'updatedAt'])
+        && data.kind in ['stock_deduction', 'payment_draft', 'purchase_order', 'quotation_draft']
+        && isRequiredString(data.title, 180)
+        && isRequiredString(data.summary, 600)
+        && isShortString(data.payloadJson, 8000)
+        && data.status in ['Pending', 'Approved', 'Rejected']
+        && isRequiredString(data.requestedBy, 128)
+        && isRequiredString(data.requestedByName, 140)
+        && (!('reviewedBy' in data) || isShortString(data.reviewedBy, 140))
+        && (!('reviewNote' in data) || isShortString(data.reviewNote, 400));
+    }
+
+    match /aiApprovals/{approvalId} {
+      allow get, list: if isAdmin() || hasRole(['manager']) || (isStaff() && resource.data.requestedBy == request.auth.uid);
+      allow create: if isValidId(approvalId) && isStaff()
+        && isValidAiApproval(request.resource.data)
+        && request.resource.data.requestedBy == request.auth.uid
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(approvalId) && isAdmin()
+        && isValidAiApproval(request.resource.data)
+        && request.resource.data.requestedBy == resource.data.requestedBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(approvalId);
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

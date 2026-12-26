@@ -2,10 +2,11 @@ import { ChangeDetectionStrategy, Component, inject, output, signal, computed, P
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { ErpDataService, ErpProject, PLUMBING_CATEGORIES, ProjectDailyReport } from './erp-data.service';
+import { ErpDataService, ErpProject, PLUMBING_CATEGORIES, ProjectDailyReport, ProjectMaterialLine, ProjectPlumbingTask } from './erp-data.service';
 import { FirebaseService } from './firebase.service';
 import { NotificationService } from './notification.service';
 import { A4DocumentPayload } from './document-engine';
+import { PLUMBING_MASTER_CATALOG } from './plumbing-catalog';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -176,25 +177,152 @@ import { A4DocumentPayload } from './document-engine';
               </div>
             </div>
 
-            <div class="space-y-3">
-              <div class="flex items-center justify-between">
-                <h4 class="text-xs font-bold uppercase tracking-wider text-[#f4dc82]">Site Photos &amp; Attachments</h4>
+            <div class="space-y-3 pt-2 border-t border-[#d4af37]/12">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-[#f4dc82]">
+                  {{ data.isBn() ? 'সাইট মালামাল ট্র্যাকিং' : 'Site Material Tracking' }}
+                </h4>
                 @if (fb.canManageProjects()) {
-                  <label for="proj-photo-upload" class="se-btn-secondary text-xs py-1.5 px-3 cursor-pointer">
-                    <mat-icon class="!text-sm">upload</mat-icon>
-                    <span>Upload Photo</span>
-                    <input id="proj-photo-upload" type="file" accept="image/*" (change)="uploadPhoto($event, proj)" class="hidden" />
-                  </label>
+                  <button type="button" (click)="showChecklistImport.set(!showChecklistImport())" class="se-btn-secondary text-[11px] py-1 px-2.5 border-[#d4af37]/35 text-[#f4dc82]">
+                    <mat-icon class="!text-sm">checklist</mat-icon>
+                    <span>{{ data.isBn() ? 'চেকলিস্ট থেকে মালামাল ইমপোর্ট' : 'Import from Checklist' }}</span>
+                  </button>
+                }
+              </div>
+
+              @if (showChecklistImport() && fb.canManageProjects()) {
+                <div class="rounded-xl bg-[#080e1a] border border-[#d4af37]/25 p-3 space-y-2.5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <input type="text" [(ngModel)]="checklistSearch" [placeholder]="data.isBn() ? 'মালামাল খুঁজুন...' : 'Search sanitary item...'" class="se-input text-xs py-1.5 flex-1 min-w-[160px]" />
+                    <input type="number" min="1" [(ngModel)]="checklistImportQty" class="se-input text-xs py-1.5 w-20 font-mono" aria-label="Import quantity" />
+                  </div>
+                  <div class="max-h-36 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    @for (item of filteredCatalogItems(); track item.id) {
+                      <button
+                        type="button"
+                        (click)="importCatalogMaterial(proj, item)"
+                        class="text-left rounded-lg border border-[#d4af37]/15 bg-[#0c1220] hover:border-[#d4af37]/45 px-2.5 py-1.5 text-[11px] flex items-center justify-between gap-2">
+                        <span class="truncate text-slate-200">{{ data.isBn() ? item.nameBn : item.nameEn }}</span>
+                        <span class="text-[#f4dc82] font-semibold shrink-0">+ {{ data.isBn() ? item.unitBn : item.unitEn }}</span>
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+
+              <div class="space-y-1.5 max-h-48 overflow-y-auto">
+                @for (mat of (proj.materials || []); track $index; let idx = $index) {
+                  <div class="rounded-xl bg-[#080e1a] border border-[#d4af37]/12 px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <p class="font-semibold text-slate-100 truncate">{{ mat.name }}</p>
+                      <p class="text-[10px] text-slate-400 font-mono">{{ mat.quantity }} {{ mat.unit }}</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <select
+                        [ngModel]="mat.status"
+                        (ngModelChange)="updateMaterialStatus(proj, idx, $event)"
+                        [disabled]="!fb.canManageProjects()"
+                        class="se-input py-1 px-2 text-[11px] w-auto"
+                        aria-label="Material status">
+                        <option value="Needed">Pending / Needed</option>
+                        <option value="Issued">Active / Issued</option>
+                        <option value="Installed">Installed</option>
+                        <option value="Returned">Returned</option>
+                      </select>
+                      @if (fb.canManageProjects()) {
+                        <button type="button" (click)="removeMaterial(proj, idx)" class="text-rose-300/80 hover:text-rose-200 p-1" aria-label="Remove material">
+                          <mat-icon class="!text-sm">delete</mat-icon>
+                        </button>
+                      }
+                    </div>
+                  </div>
+                } @empty {
+                  <p class="text-xs text-slate-500">{{ data.isBn() ? 'এখনো কোনো মালামাল যোগ করা হয়নি।' : 'No site materials tracked yet.' }}</p>
+                }
+              </div>
+            </div>
+
+            <div class="space-y-3 pt-2 border-t border-[#d4af37]/12">
+              <div class="flex items-center justify-between gap-2">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-[#f4dc82]">
+                  {{ data.isBn() ? 'কাজের তালিকা ও প্রগতি' : 'Site Task Lists & Progress' }}
+                </h4>
+                <span class="text-[11px] font-mono text-emerald-300 font-semibold">{{ proj.progressPercent }}%</span>
+              </div>
+              @if (fb.canManageProjects()) {
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 bg-[#080e1a] p-3 rounded-xl border border-[#d4af37]/12">
+                  <div class="sm:col-span-9">
+                    <label for="pt-desc" class="sr-only">Task description</label>
+                    <input id="pt-desc" type="text" [(ngModel)]="taskDraftDesc" [placeholder]="data.isBn() ? 'নতুন কাজের নাম লিখুন...' : 'Add site task (e.g., Concealed PPR testing)...'" class="se-input text-xs" />
+                  </div>
+                  <div class="sm:col-span-3">
+                    <button type="button" (click)="addTask(proj)" class="se-btn-primary w-full text-xs py-2">{{ data.isBn() ? 'যোগ করুন' : 'Add Task' }}</button>
+                  </div>
+                </div>
+              }
+              <div class="space-y-1.5 max-h-48 overflow-y-auto">
+                @for (task of (proj.plumbingTasks || []); track task.id) {
+                  <div class="rounded-xl bg-[#080e1a] border border-[#d4af37]/12 px-3 py-2 text-xs flex items-center justify-between gap-2">
+                    <label class="flex items-center gap-2.5 min-w-0 cursor-pointer flex-1">
+                      <input
+                        type="checkbox"
+                        [checked]="task.status === 'Completed'"
+                        [disabled]="!fb.canManageProjects()"
+                        (change)="toggleTaskDone(proj, task.id)"
+                        class="accent-emerald-400 w-4 h-4 shrink-0" />
+                      <span class="truncate" [class]="task.status === 'Completed' ? 'line-through text-slate-500' : 'text-slate-100'">
+                        {{ task.description }}
+                      </span>
+                    </label>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <span class="text-[10px] font-semibold px-2 py-0.5 rounded border"
+                        [class]="task.status === 'Completed' ? 'border-emerald-400/35 bg-emerald-500/10 text-emerald-300' : 'border-amber-400/30 bg-amber-500/10 text-amber-200'">
+                        {{ task.status }}
+                      </span>
+                      @if (fb.canManageProjects()) {
+                        <button type="button" (click)="removeTask(proj, task.id)" class="text-rose-300/80 hover:text-rose-200 p-0.5" aria-label="Delete task">
+                          <mat-icon class="!text-sm">delete</mat-icon>
+                        </button>
+                      }
+                    </div>
+                  </div>
+                } @empty {
+                  <p class="text-xs text-slate-500">{{ data.isBn() ? 'কোনো কাজের তালিকা নেই।' : 'No tasks added for this site yet.' }}</p>
+                }
+              </div>
+            </div>
+
+            <div class="space-y-3 pt-2 border-t border-[#d4af37]/12">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-[#f4dc82]">Before / After Site Photos (Auto-Compressed)</h4>
+                @if (fb.canManageProjects()) {
+                  <div class="flex flex-wrap gap-1.5">
+                    <label for="proj-photo-before" class="se-btn-secondary text-[11px] py-1.5 px-2.5 cursor-pointer border-amber-400/35 text-amber-200">
+                      <mat-icon class="!text-sm">photo_camera</mat-icon>
+                      <span>Before</span>
+                      <input id="proj-photo-before" type="file" accept="image/*" (change)="uploadPhoto($event, proj, 'Before')" class="hidden" />
+                    </label>
+                    <label for="proj-photo-after" class="se-btn-secondary text-[11px] py-1.5 px-2.5 cursor-pointer border-emerald-400/35 text-emerald-200">
+                      <mat-icon class="!text-sm">verified</mat-icon>
+                      <span>After</span>
+                      <input id="proj-photo-after" type="file" accept="image/*" (change)="uploadPhoto($event, proj, 'After')" class="hidden" />
+                    </label>
+                  </div>
                 }
               </div>
               <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 @for (att of (proj.attachments || []); track att.id) {
-                  <div class="rounded-xl overflow-hidden border border-[#d4af37]/15 bg-[#080e1a]">
+                  <div class="relative rounded-xl overflow-hidden border border-[#d4af37]/15 bg-[#080e1a]">
+                    <span
+                      class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase"
+                      [class]="att.tag === 'After' ? 'bg-emerald-500/90 text-white' : att.tag === 'Before' ? 'bg-amber-400 text-[#040814]' : 'bg-slate-800/90 text-slate-200'">
+                      {{ att.tag || 'Site' }}
+                    </span>
                     <img [src]="att.dataUrl" [alt]="att.name" class="w-full h-24 object-cover" />
-                    <p class="text-[10px] text-slate-400 truncate px-2 py-1">{{ att.name }}</p>
+                    <p class="text-[10px] text-slate-400 truncate px-2 py-1">{{ att.uploadedAt }} · {{ att.name }}</p>
                   </div>
                 } @empty {
-                  <p class="text-xs text-slate-500 col-span-full">No photos attached yet (max 600KB per image).</p>
+                  <p class="text-xs text-slate-500 col-span-full">Upload Before/After photos (automatically resized &amp; compressed for fast cloud sync).</p>
                 }
               </div>
             </div>
@@ -233,8 +361,18 @@ export class ErpProjectsComponent {
   protected readonly selectedProject = signal<ErpProject | null>(null);
   protected readonly confirmDelete = signal<ErpProject | null>(null);
 
+  protected readonly showChecklistImport = signal(false);
+  protected checklistSearch = '';
+  protected checklistImportQty = 1;
+  protected taskDraftDesc = '';
+
   protected form: Omit<ErpProject, 'id' | 'createdBy'> = this.emptyForm();
   protected reportDraft = { date: new Date().toISOString().slice(0, 10), workersPresent: 0, summary: '' };
+
+  protected filteredCatalogItems() {
+    const q = this.checklistSearch.trim().toLowerCase();
+    return PLUMBING_MASTER_CATALOG.filter((it) => !q || `${it.nameBn} ${it.nameEn} ${it.id}`.toLowerCase().includes(q)).slice(0, 20);
+  }
 
   protected readonly filteredProjects = computed(() => {
     const q = this.searchTerm.trim().toLowerCase();
@@ -307,25 +445,161 @@ export class ErpProjectsComponent {
     } catch { this.notify.error('Could not save report.'); }
   }
 
-  uploadPhoto(ev: Event, p: ErpProject) {
+  async importCatalogMaterial(p: ErpProject, item: { id: string; nameBn: string; nameEn: string; unitBn: string; unitEn: string }) {
+    const qty = Math.max(1, Number(this.checklistImportQty) || 1);
+    const line: ProjectMaterialLine = {
+      materialId: item.id,
+      name: this.data.isBn() ? item.nameBn : item.nameEn,
+      unit: this.data.isBn() ? item.unitBn : item.unitEn,
+      quantity: qty,
+      status: 'Needed',
+    };
+    const updated: ErpProject = { ...p, materials: [line, ...(p.materials || [])] };
+    try {
+      await this.data.saveProject(updated);
+      this.selectedProject.set(updated);
+      this.notify.success(this.data.isBn() ? `${line.name} যোগ করা হয়েছে।` : `Added ${line.name} from checklist.`);
+    } catch {
+      this.notify.error('Could not add material.');
+    }
+  }
+
+  async updateMaterialStatus(p: ErpProject, idx: number, status: ProjectMaterialLine['status']) {
+    const materials = [...(p.materials || [])];
+    if (!materials[idx]) return;
+    materials[idx] = { ...materials[idx], status };
+    const updated: ErpProject = { ...p, materials };
+    try {
+      await this.data.saveProject(updated);
+      this.selectedProject.set(updated);
+      this.notify.success('Material status updated.');
+    } catch {
+      this.notify.error('Failed to update material status.');
+    }
+  }
+
+  async removeMaterial(p: ErpProject, idx: number) {
+    const materials = (p.materials || []).filter((_, i) => i !== idx);
+    const updated: ErpProject = { ...p, materials };
+    try {
+      await this.data.saveProject(updated);
+      this.selectedProject.set(updated);
+      this.notify.success('Material removed.');
+    } catch {
+      this.notify.error('Failed to remove material.');
+    }
+  }
+
+  private recomputeProgress(tasks: ProjectPlumbingTask[], fallback: number): number {
+    if (!tasks.length) return fallback;
+    const done = tasks.filter((t) => t.status === 'Completed').length;
+    return Math.round((done / tasks.length) * 100);
+  }
+
+  async addTask(p: ErpProject) {
+    const desc = this.taskDraftDesc.trim();
+    if (!desc) { this.notify.warning('Enter task name.'); return; }
+    const task: ProjectPlumbingTask = {
+      id: `PT-${Date.now().toString(36)}`,
+      category: p.plumbingCategories?.[0] || 'General',
+      description: desc,
+      measurement: '',
+      quantity: 1,
+      unit: 'lot',
+      unitRate: 0,
+      laborCost: 0,
+      progress: 0,
+      status: 'Pending',
+    };
+    const nextTasks = [task, ...(p.plumbingTasks || [])];
+    const updated: ErpProject = { ...p, plumbingTasks: nextTasks, progressPercent: this.recomputeProgress(nextTasks, p.progressPercent) };
+    try {
+      await this.data.saveProject(updated);
+      this.selectedProject.set(updated);
+      this.taskDraftDesc = '';
+      this.notify.success('Task added.');
+    } catch {
+      this.notify.error('Could not add task.');
+    }
+  }
+
+  async toggleTaskDone(p: ErpProject, taskId: string) {
+    const nextTasks: ProjectPlumbingTask[] = (p.plumbingTasks || []).map((t) =>
+      t.id === taskId ? { ...t, status: t.status === 'Completed' ? 'Pending' : 'Completed', progress: t.status === 'Completed' ? 0 : 100 } : t,
+    );
+    const updated: ErpProject = { ...p, plumbingTasks: nextTasks, progressPercent: this.recomputeProgress(nextTasks, p.progressPercent) };
+    try {
+      await this.data.saveProject(updated);
+      this.selectedProject.set(updated);
+    } catch {
+      this.notify.error('Failed to update task.');
+    }
+  }
+
+  async removeTask(p: ErpProject, taskId: string) {
+    const nextTasks = (p.plumbingTasks || []).filter((t) => t.id !== taskId);
+    const updated: ErpProject = { ...p, plumbingTasks: nextTasks, progressPercent: this.recomputeProgress(nextTasks, p.progressPercent) };
+    try {
+      await this.data.saveProject(updated);
+      this.selectedProject.set(updated);
+      this.notify.success('Task removed.');
+    } catch {
+      this.notify.error('Failed to delete task.');
+    }
+  }
+
+  private compressImageToDataUrl(file: File, maxDim = 960, quality = 0.72): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Read failed'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Invalid image'));
+        img.onload = () => {
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) { reject(new Error('Canvas unavailable')); return; }
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async uploadPhoto(ev: Event, p: ErpProject, tag: 'Before' | 'After' | 'General' = 'General') {
     if (!isPlatformBrowser(this.platformId)) return;
     const input = ev.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
-    if (file.size > 600 * 1024) { this.notify.warning('Image must be 600KB or smaller.'); return; }
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const dataUrl = String(reader.result || '');
-      if (!dataUrl) return;
-      const updated: ErpProject = { ...p, attachments: [{ id: `ATT-${Date.now().toString(36)}`, name: file.name.slice(0, 80), dataUrl, uploadedAt: new Date().toISOString().slice(0, 10) }, ...(p.attachments || [])] };
-      try {
-        await this.data.saveProject(updated);
-        this.selectedProject.set(updated);
-        this.notify.success('Photo uploaded.');
-      } catch { this.notify.error('Photo upload failed.'); }
-    };
-    reader.readAsDataURL(file);
     input.value = '';
+    try {
+      const dataUrl = await this.compressImageToDataUrl(file);
+      const updated: ErpProject = {
+        ...p,
+        attachments: [
+          {
+            id: `ATT-${Date.now().toString(36)}`,
+            name: file.name.slice(0, 80),
+            dataUrl,
+            uploadedAt: new Date().toISOString().slice(0, 10),
+            tag,
+          },
+          ...(p.attachments || []),
+        ].slice(0, 40),
+      };
+      await this.data.saveProject(updated);
+      this.selectedProject.set(updated);
+      this.notify.success(`${tag} photo compressed & uploaded.`);
+    } catch {
+      this.notify.error('Photo upload failed.');
+    }
   }
 
   async doDelete(id: string) {

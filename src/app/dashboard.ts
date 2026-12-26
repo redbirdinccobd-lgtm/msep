@@ -24,6 +24,9 @@ import { ErpAiComponent } from './erp-ai';
 import { ErpReportsComponent } from './erp-reports';
 import { ErpSettingsComponent } from './erp-settings';
 import { AdvancedCalculatorComponent } from './advanced-calculator';
+import { PwaInstallButtonComponent } from './pwa-install';
+import { PwaStatusComponent } from './pwa-status';
+import { ThemeService } from './theme.service';
 
 interface NavItem {
   id: string;
@@ -41,6 +44,7 @@ interface NavItem {
     ErpOverviewComponent, ErpProjectsComponent, ErpChecklistComponent, ErpCustomersComponent, ErpContractorsComponent, ErpWorkersComponent,
     ErpAttendanceComponent, ErpQuotationsComponent, ErpMaterialsComponent, ErpAccountsComponent,
     ErpDocumentsComponent, ErpAiComponent, ErpReportsComponent, ErpSettingsComponent, AdvancedCalculatorComponent,
+    PwaInstallButtonComponent, PwaStatusComponent,
   ],
   template: `
     <div class="fixed top-4 right-4 z-[700] flex flex-col gap-2 max-w-xs w-full pointer-events-none">
@@ -66,14 +70,14 @@ interface NavItem {
     } @else if (!fb.isSignedIn() || !fb.isActive()) {
       <app-auth (authenticated)="activeTab.set('overview')" (backToPublic)="goToPublicSite()" />
     } @else {
-      <div class="min-h-screen text-slate-200 flex">
+      <div class="se-erp-shell min-h-screen text-slate-200 flex">
         <!-- Desktop Sidebar -->
         <aside class="hidden lg:flex lg:flex-col lg:w-64 shrink-0 border-r border-[#d4af37]/15 bg-[#080d18] sticky top-0 h-screen">
           <div class="p-4 border-b border-[#d4af37]/15">
             <app-brand-logo [size]="38" subtitle="Private Admin ERP" />
           </div>
           <nav class="flex-1 overflow-y-auto p-3 space-y-1" aria-label="Admin ERP navigation">
-            @for (item of navItems; track item.id) {
+            @for (item of roleVisibleNavItems(); track item.id) {
               <button
                 type="button"
                 (click)="selectTab(item.id)"
@@ -81,9 +85,17 @@ interface NavItem {
                 [class]="activeTab() === item.id ? 'bg-[#d4af37]/15 text-[#f4dc82] border border-[#d4af37]/40 shadow-sm' : 'text-slate-400 hover:text-slate-100 hover:bg-[#131c30] border border-transparent'">
                 <span class="flex items-center gap-3 min-w-0">
                   <mat-icon class="!text-lg shrink-0">{{ item.icon }}</mat-icon>
-                  <span class="truncate">{{ item.label }}</span>
+                  <span class="truncate">{{ data.isBn() ? item.bnLabel : item.label }}</span>
                 </span>
-                <span class="text-[10px] opacity-70 font-normal">{{ item.bnLabel }}</span>
+                @if (navBadgeCount(item.id); as count) {
+                  <span
+                    class="min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-extrabold inline-flex items-center justify-center shrink-0 tabular-nums"
+                    [class]="navBadgeClass(item.id)">
+                    {{ count }}
+                  </span>
+                } @else {
+                  <span class="text-[10px] opacity-65 font-normal">{{ data.isBn() ? item.label : item.bnLabel }}</span>
+                }
               </button>
             }
           </nav>
@@ -93,10 +105,17 @@ interface NavItem {
               <p class="text-[10px] text-[#f4dc82] font-semibold">{{ fb.getRoleLabel(fb.currentRole()) }}</p>
             </div>
             <div class="space-y-1.5">
-              <button type="button" (click)="goToCard()" class="w-full se-btn-secondary text-[11px] py-2 px-2">
-                <mat-icon class="!text-sm text-[#f4dc82]">badge</mat-icon>
-                <span>Digital Card</span>
-              </button>
+              <app-pwa-install-button />
+              <div class="flex gap-1.5">
+                <button type="button" (click)="goToCard()" class="flex-1 se-btn-secondary text-[11px] py-2 px-2">
+                  <mat-icon class="!text-sm text-[#f4dc82]">badge</mat-icon>
+                  <span>Card</span>
+                </button>
+                <button type="button" (click)="goToPortal()" class="flex-1 se-btn-secondary text-[11px] py-2 px-2">
+                  <mat-icon class="!text-sm text-sky-300">support_agent</mat-icon>
+                  <span>Portal</span>
+                </button>
+              </div>
               <div class="flex gap-2">
                 <button type="button" (click)="goToPublicSite()" class="flex-1 se-btn-secondary text-[11px] py-2 px-2">Public Site</button>
                 <button type="button" (click)="fb.logout()" class="flex-1 se-btn-danger text-[11px] py-2 px-2">Sign Out</button>
@@ -132,11 +151,19 @@ interface NavItem {
                     (click)="selectTab(item.id)"
                     class="w-full min-h-[44px] flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap"
                     [class]="activeTab() === item.id ? 'bg-[#d4af37]/18 text-[#f4dc82] border border-[#d4af37]/40' : 'text-slate-300 hover:bg-[#131c30] border border-transparent'">
-                    <span class="flex items-center gap-3">
-                      <mat-icon class="!text-lg">{{ item.icon }}</mat-icon>
-                      <span>{{ item.label }}</span>
+                    <span class="flex items-center gap-3 min-w-0">
+                      <mat-icon class="!text-lg shrink-0">{{ item.icon }}</mat-icon>
+                      <span class="truncate">{{ data.isBn() ? item.bnLabel : item.label }}</span>
                     </span>
-                    <span class="text-[11px] opacity-75 font-normal">{{ item.bnLabel }}</span>
+                    @if (navBadgeCount(item.id); as count) {
+                      <span
+                        class="min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-extrabold inline-flex items-center justify-center shrink-0 tabular-nums"
+                        [class]="navBadgeClass(item.id)">
+                        {{ count }}
+                      </span>
+                    } @else {
+                      <span class="text-[11px] opacity-70 font-normal">{{ data.isBn() ? item.label : item.bnLabel }}</span>
+                    }
                   </button>
                 }
               </nav>
@@ -145,6 +172,7 @@ interface NavItem {
                   <p class="text-xs font-bold text-slate-100 truncate">{{ fb.profile()?.displayName }}</p>
                   <p class="text-[10px] text-[#f4dc82]">{{ fb.getRoleLabel(fb.currentRole()) }}</p>
                 </div>
+                <app-pwa-install-button />
                 <button type="button" (click)="goToCard()" class="w-full min-h-[42px] se-btn-secondary text-xs py-2">
                   <mat-icon class="!text-base text-[#f4dc82]">badge</mat-icon>
                   <span>ডিজিটাল বিজনেস কার্ড</span>
@@ -160,32 +188,57 @@ interface NavItem {
 
         <!-- Main Workspace Column -->
         <div class="flex-1 min-w-0 flex flex-col min-h-screen">
+          <app-pwa-status />
           <header class="sticky top-0 z-30 h-14 bg-[#080d18]/95 backdrop-blur-md border-b border-[#d4af37]/15 px-3 sm:px-6 flex items-center justify-between gap-3">
             <div class="flex items-center gap-2 min-w-0">
               <button type="button" (click)="drawerOpen.set(true)" class="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[#f4dc82] hover:bg-[#131c30]" aria-label="Open menu">
                 <mat-icon>menu</mat-icon>
               </button>
               <div class="min-w-0">
-                <h1 class="text-sm sm:text-base font-bold text-slate-100 truncate leading-tight">{{ currentTab().label }}</h1>
-                <p class="text-[10px] text-[#f4dc82]/85 leading-none sm:hidden">{{ currentTab().bnLabel }}</p>
+                <h1 class="text-sm sm:text-base font-bold text-slate-100 truncate leading-tight">{{ data.isBn() ? currentTab().bnLabel : currentTab().label }}</h1>
+                <p class="text-[10px] text-[#f4dc82]/85 leading-none sm:hidden">{{ data.isBn() ? currentTab().label : currentTab().bnLabel }}</p>
               </div>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <button
+                type="button"
+                (click)="themeSvc.toggle()"
+                class="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-xl border border-[#d4af37]/30 bg-[#050811] text-[#f4dc82] hover:bg-[#131c30] transition-colors"
+                [attr.aria-label]="themeSvc.theme() === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'"
+                [title]="themeSvc.theme() === 'dark' ? 'Light Mode' : 'Dark Mode'">
+                <mat-icon class="!text-base">{{ themeSvc.theme() === 'dark' ? 'light_mode' : 'dark_mode' }}</mat-icon>
+              </button>
+              <div class="inline-flex rounded-xl border border-[#d4af37]/30 bg-[#050811] p-0.5 text-[11px] font-bold" role="group" aria-label="Admin language">
+                <button
+                  type="button"
+                  (click)="data.setAdminLang('bn')"
+                  class="px-2 sm:px-2.5 py-1 rounded-lg transition-colors"
+                  [class]="data.isBn() ? 'bg-[#d4af37] text-[#050811]' : 'text-slate-300 hover:text-white'">
+                  বাংলা
+                </button>
+                <button
+                  type="button"
+                  (click)="data.setAdminLang('en')"
+                  class="px-2 sm:px-2.5 py-1 rounded-lg transition-colors"
+                  [class]="!data.isBn() ? 'bg-[#d4af37] text-[#050811]' : 'text-slate-300 hover:text-white'">
+                  EN
+                </button>
+              </div>
               <button
                 type="button"
                 (click)="selectTab('ai')"
-                class="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold bg-[#d4af37]/15 border border-[#d4af37]/40 text-[#f4dc82] hover:bg-[#d4af37]/25 transition-colors">
+                class="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-1.5 text-[11px] font-bold bg-[#d4af37]/15 border border-[#d4af37]/40 text-[#f4dc82] hover:bg-[#d4af37]/25 transition-colors">
                 <mat-icon class="!text-base">mic</mat-icon>
-                <span class="hidden sm:inline">Live AI</span>
+                <span class="hidden sm:inline">{{ data.isBn() ? 'আশা ভয়েস AI' : 'Asha Voice AI' }}</span>
               </button>
               <button
                 type="button"
                 (click)="data.refreshAll()"
                 [disabled]="data.loading()"
-                class="se-btn-secondary min-h-[38px] text-[11px] py-1.5 px-3"
+                class="se-btn-secondary min-h-[38px] text-[11px] py-1.5 px-2.5 sm:px-3"
                 aria-label="Sync Firestore data">
                 <mat-icon class="!text-base" [class.animate-spin]="data.loading()">sync</mat-icon>
-                <span class="hidden sm:inline">Sync</span>
+                <span class="hidden sm:inline">{{ data.isBn() ? 'সিঙ্ক' : 'Sync' }}</span>
               </button>
             </div>
           </header>
@@ -209,8 +262,8 @@ interface NavItem {
               @case ('materials') { <app-erp-materials (openDoc)="activeDoc.set($event)" /> }
               @case ('accounts') { <app-erp-accounts (openDoc)="activeDoc.set($event)" /> }
               @case ('documents') { <app-erp-documents (openDoc)="activeDoc.set($event)" /> }
-              @case ('ai') { <app-erp-ai /> }
-              @case ('reports') { <app-erp-reports /> }
+              @case ('ai') { <app-erp-ai (openDoc)="activeDoc.set($event)" /> }
+              @case ('reports') { <app-erp-reports (openDoc)="activeDoc.set($event)" /> }
               @case ('settings') { <app-erp-settings /> }
               @default { <app-erp-overview (navigate)="selectTab($event)" /> }
             }
@@ -222,10 +275,19 @@ interface NavItem {
               <button
                 type="button"
                 (click)="item.id === 'menu' ? drawerOpen.set(true) : selectTab(item.id)"
-                class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold rounded-xl transition-colors"
+                class="relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold rounded-xl transition-colors"
                 [class]="activeTab() === item.id ? 'text-[#f4dc82] bg-[#d4af37]/10' : 'text-slate-400 active:bg-[#131c30]'">
                 <mat-icon class="!text-xl">{{ item.icon }}</mat-icon>
-                <span class="truncate max-w-full leading-tight">{{ item.label }}</span>
+                @if (item.id === 'menu' && totalAlertsCount() > 0) {
+                  <span class="absolute top-1.5 right-3 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-extrabold inline-flex items-center justify-center">
+                    {{ totalAlertsCount() }}
+                  </span>
+                } @else if (navBadgeCount(item.id); as count) {
+                  <span class="absolute top-1.5 right-3 min-w-[16px] h-4 px-1 rounded-full bg-[#d4af37] text-[#050811] text-[9px] font-extrabold inline-flex items-center justify-center">
+                    {{ count }}
+                  </span>
+                }
+                <span class="truncate max-w-full leading-tight">{{ data.isBn() ? item.label : item.bnLabel }}</span>
               </button>
             }
           </nav>
@@ -243,6 +305,7 @@ export class DashboardComponent {
   protected readonly fb = inject(FirebaseService);
   protected readonly data = inject(ErpDataService);
   protected readonly notify = inject(NotificationService);
+  protected readonly themeSvc = inject(ThemeService);
 
   readonly activeTab = signal<string>('overview');
   readonly drawerOpen = signal<boolean>(false);
@@ -263,7 +326,7 @@ export class DashboardComponent {
     { id: 'materials', label: 'Materials', bnLabel: 'মালামাল', icon: 'inventory_2' },
     { id: 'accounts', label: 'Accounts', bnLabel: 'হিসাব', icon: 'account_balance_wallet' },
     { id: 'documents', label: 'A4 Documents', bnLabel: 'ডকুমেন্ট', icon: 'description' },
-    { id: 'ai', label: 'Live Voice AI', bnLabel: 'ভয়েস এআই', icon: 'mic' },
+    { id: 'ai', label: 'Asha Voice AI', bnLabel: 'আশা ভয়েস AI', icon: 'mic' },
     { id: 'reports', label: 'Reports', bnLabel: 'রিপোর্ট', icon: 'assessment' },
     { id: 'settings', label: 'Settings', bnLabel: 'সেটিংস', icon: 'settings' },
   ];
@@ -272,17 +335,44 @@ export class DashboardComponent {
     { id: 'overview', label: 'হোম', bnLabel: 'Home', icon: 'dashboard' },
     { id: 'projects', label: 'সাইট', bnLabel: 'Sites', icon: 'engineering' },
     { id: 'quotations', label: 'কোটেশন', bnLabel: 'Quotes', icon: 'request_quote' },
-    { id: 'ai', label: 'ভয়েস AI', bnLabel: 'Voice AI', icon: 'mic' },
+    { id: 'ai', label: 'আশা AI', bnLabel: 'Asha AI', icon: 'mic' },
     { id: 'menu', label: 'মেনু', bnLabel: 'Menu', icon: 'apps' },
   ];
 
+  protected readonly roleVisibleNavItems = computed(() => {
+    if (this.fb.isAdmin() || this.fb.currentRole() === 'manager') return this.navItems;
+    const role = this.fb.currentRole();
+    if (role === 'worker') {
+      return this.navItems.filter((i) => ['overview', 'projects', 'checklist', 'materials', 'ai', 'settings'].includes(i.id));
+    }
+    if (role === 'supervisor') {
+      return this.navItems.filter((i) => !['accounts', 'reports'].includes(i.id));
+    }
+    return this.navItems;
+  });
+
   protected readonly filteredNavItems = computed(() => {
+    const base = this.roleVisibleNavItems();
     const q = this.menuSearch.trim().toLowerCase();
-    if (!q) return this.navItems;
-    return this.navItems.filter((i) => `${i.label} ${i.bnLabel}`.toLowerCase().includes(q));
+    if (!q) return base;
+    return base.filter((i) => `${i.label} ${i.bnLabel}`.toLowerCase().includes(q));
   });
 
   protected readonly currentTab = computed(() => this.navItems.find((i) => i.id === this.activeTab()) || this.navItems[0]);
+  protected readonly totalAlertsCount = computed(() => this.data.pendingRequestsCount() + this.data.lowStockMaterials().length);
+
+  navBadgeCount(tabId: string): number {
+    if (tabId === 'settings') return this.data.pendingRequestsCount();
+    if (tabId === 'materials') return this.data.lowStockMaterials().length;
+    if (tabId === 'quotations') return this.data.draftQuotationsCount();
+    return 0;
+  }
+
+  navBadgeClass(tabId: string): string {
+    if (tabId === 'settings') return 'bg-rose-500/90 text-white';
+    if (tabId === 'materials') return 'bg-amber-400 text-[#050811]';
+    return 'bg-[#d4af37]/25 border border-[#d4af37]/50 text-[#f4dc82]';
+  }
 
   selectTab(id: string) {
     this.activeTab.set(id);
@@ -303,5 +393,10 @@ export class DashboardComponent {
   goToCard() {
     this.drawerOpen.set(false);
     this.router.navigateByUrl('/card');
+  }
+
+  goToPortal() {
+    this.drawerOpen.set(false);
+    this.router.navigateByUrl('/portal');
   }
 }

@@ -5,7 +5,7 @@
   "scripts": {
     "ng": "ng",
     "dev": "NG_BUILD_MAX_WORKERS=1 GOMEMLIMIT=192MiB GOGC=50 node --max-old-space-size=448 ./node_modules/@angular/cli/bin/ng.js serve --port=3000 --host=0.0.0.0",
-    "build": "NG_BUILD_MAX_WORKERS=1 node --max-old-space-size=768 ./node_modules/@angular/cli/bin/ng.js build",
+    "build": "NG_BUILD_MAX_WORKERS=1 GOMEMLIMIT=192MiB GOGC=50 node --max-old-space-size=512 ./node_modules/@angular/cli/bin/ng.js build --no-progress",
     "watch": "NG_BUILD_MAX_WORKERS=1 GOMEMLIMIT=192MiB GOGC=50 node --max-old-space-size=448 ./node_modules/@angular/cli/bin/ng.js build --watch --configuration development",
     "test": "ng test",
     "lint": "node --max-old-space-size=512 ./node_modules/@angular/cli/bin/ng.js lint",

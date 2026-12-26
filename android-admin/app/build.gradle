@@ -1,0 +1,86 @@
+plugins {
+    id 'com.android.application'
+}
+
+def rawAdminHost = (project.findProperty('adminHost') ?: System.getenv('ADMIN_HOST') ?: 'planning-with-ai-df813.web.app').toString().trim()
+def cleanAdminHost = rawAdminHost
+        .replaceFirst('^https?://', '')
+        .replaceFirst('/.*$', '')
+def defaultLaunchUrl = "https://${cleanAdminHost}/se-erp-console-9d23"
+def assetStatementsJson = """[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"web","site":"https://${cleanAdminHost}"}}]"""
+
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
+def signingStorePath = (keystoreProperties.getProperty('storeFile') ?: System.getenv('ANDROID_KEYSTORE_PATH') ?: '').toString().trim()
+def signingStorePassword = (keystoreProperties.getProperty('storePassword') ?: System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: '').toString()
+def signingKeyAlias = (keystoreProperties.getProperty('keyAlias') ?: System.getenv('ANDROID_KEY_ALIAS') ?: '').toString()
+def signingKeyPassword = (keystoreProperties.getProperty('keyPassword') ?: System.getenv('ANDROID_KEY_PASSWORD') ?: '').toString()
+def hasReleaseSigning = signingStorePath && signingStorePassword && signingKeyAlias && signingKeyPassword
+
+def resolvedStoreFile = signingStorePath ? (new File(signingStorePath).isAbsolute() ? new File(signingStorePath) : rootProject.file(signingStorePath)) : null
+
+android {
+    namespace 'com.sohelenterprise.erp'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.sohelenterprise.erp'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+
+        manifestPlaceholders = [
+            adminHost: cleanAdminHost
+        ]
+
+        resValue 'string', 'app_name', 'SOHEL ERP Admin'
+        resValue 'string', 'admin_host', cleanAdminHost
+        resValue 'string', 'default_url', defaultLaunchUrl
+        resValue 'string', 'file_provider_authority', "${applicationId}.fileprovider"
+        resValue 'string', 'asset_statements', assetStatementsJson.replace('"', '\\"')
+    }
+
+    buildFeatures {
+        resValues true
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile resolvedStoreFile
+                storePassword signingStorePassword
+                keyAlias signingKeyAlias
+                keyPassword signingKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

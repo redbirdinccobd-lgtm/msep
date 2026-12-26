@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (strict lockfile)
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Angular unit tests
+        run: npx ng test --watch=false
+
+      - name: Vitest tests (rules & finance math)
+        run: npx vitest run firestore.rules.test.ts src/app/finance-math.spec.ts
+
+      - name: Production SSR build
+        run: npm run build
+
+      - name: Public admin route leak check
+        run: |
+          set -e
+          TARGETS=(
+            "dist/browser/index.csr.html"
+            "public/manifest.webmanifest"
+            "public/manifest.json"
+            "src/app/landing-page.ts"
+            "src/index.html"
+          )
+          for file in "${TARGETS[@]}"; do
+            if grep -nE 'se-erp-console-9d23|/admin"' "$file"; then
+              echo "FAIL: Admin route leak found in $file"
+              exit 1
+            fi
+          done
+          if grep -nE 'se-erp-console-9d23' public/robots.txt; then
+            echo "FAIL: Private admin route found in public/robots.txt"
+            exit 1
+          fi
+          echo "OK: Zero public admin route leaks."
+
+      - name: Secret scan
+        run: |
+          if git grep -nE '(BEGIN (RSA|EC|PRIVATE|OPENSSH) PRIVATE KEY|AIzaSy[0-9A-Za-z_-]{33})' -- ':!firebase-applet-config.json'; then
+            echo "FAIL: Potential hardcoded secret or private key detected."
+            exit 1
+          fi
+          echo "OK: Secret scan passed."

@@ -931,7 +931,22 @@ export class ErpAiComponent implements OnDestroy {
       this.micStream = stream;
 
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const ws = new WebSocket(`${proto}//${window.location.host}/api/ai/live`);
+      let wsUrl = `${proto}//${window.location.host}/api/ai/live`;
+      const host = window.location.hostname;
+      if (host !== 'localhost' && host !== '127.0.0.1' && !host.endsWith('.run.app')) {
+        try {
+          const healthRes = await fetch('/api/health', { cache: 'no-store' });
+          if (healthRes.ok) {
+            const health = (await healthRes.json()) as { liveWsOrigin?: unknown };
+            if (typeof health.liveWsOrigin === 'string' && /^wss?:\/\//i.test(health.liveWsOrigin.trim())) {
+              wsUrl = `${health.liveWsOrigin.trim().replace(/\/+$/, '')}/api/ai/live`;
+            }
+          }
+        } catch {
+          /* fall back to same-origin WebSocket URL */
+        }
+      }
+      const ws = new WebSocket(wsUrl);
       this.ws = ws;
 
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;

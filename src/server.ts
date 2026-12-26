@@ -328,11 +328,13 @@ const angularApp = new AngularNodeAppEngine({
 });
 
 app.get('/api/health', (_req, res) => {
+  const liveWsOrigin = (process.env['LIVE_WS_ORIGIN'] || '').trim().replace(/\/+$/, '');
   res.json({
     ok: true,
     service: 'SOHEL ENTERPRISE ERP',
     aiConfigured: Boolean(process.env['GEMINI_API_KEY']),
     liveVoiceEnabled: Boolean(process.env['GEMINI_API_KEY']),
+    ...(liveWsOrigin ? { liveWsOrigin } : {}),
     timestamp: new Date().toISOString(),
   });
 });

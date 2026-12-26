@@ -1,0 +1,25 @@
+{
+  "firestore": [
+    {
+      "database": "ai-studio-9d23fb11-5a2b-4215-b371-1b00d5824010",
+      "rules": "firestore.rules"
+    }
+  ],
+  "hosting": {
+    "public": "firebase-public",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "run": {
+          "serviceId": "sohel-erp",
+          "region": "asia-southeast1"
+        }
+      }
+    ]
+  }
+}

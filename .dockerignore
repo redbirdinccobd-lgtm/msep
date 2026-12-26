@@ -7,3 +7,10 @@ dist
 .env
 .env.local
 bun.lock
+android-admin
+.github
+scripts
+firebase-public
+*.jks
+*.keystore
+keystore.properties

@@ -1,0 +1,169 @@
+name: Deploy Cloud Run
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-cloud-run-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  PROJECT_ID: planning-with-ai-df813
+  REGION: asia-southeast1
+  SERVICE_NAME: sohel-erp
+  AR_REPO: sohel-erp
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Authenticate to Google Cloud (WIF or SA key fallback)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          credentials_json: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER == '' && secrets.GCP_SA_KEY || '' }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+
+      - name: Build and push container image
+        id: image
+        run: |
+          IMAGE_TAG="${GITHUB_SHA::12}"
+          IMAGE_URI="${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/${SERVICE_NAME}:${IMAGE_TAG}"
+          docker build -t "${IMAGE_URI}" .
+          docker push "${IMAGE_URI}"
+          echo "uri=${IMAGE_URI}" >> "${GITHUB_OUTPUT}"
+
+      - name: Resolve available Secret Manager secrets
+        id: secrets
+        run: |
+          FLAGS=()
+          for SECRET_NAME in GEMINI_API_KEY SMS_API_URL SMS_API_KEY SMS_SENDER_ID; do
+            if gcloud secrets describe "${SECRET_NAME}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+              FLAGS+=("${SECRET_NAME}=${SECRET_NAME}:latest")
+            elif [[ "${SECRET_NAME}" == "GEMINI_API_KEY" ]]; then
+              echo "ERROR: Required secret GEMINI_API_KEY missing in Secret Manager." >&2
+              exit 1
+            fi
+          done
+          echo "args=$(IFS=,; echo "${FLAGS[*]}")" >> "${GITHUB_OUTPUT}"
+
+      - name: Deploy Cloud Run service
+        id: deploy
+        run: |
+          gcloud run deploy "${SERVICE_NAME}" \
+            --image="${{ steps.image.outputs.uri }}" \
+            --region="${REGION}" \
+            --project="${PROJECT_ID}" \
+            --platform=managed \
+            --port=8080 \
+            --cpu=1 \
+            --memory=1Gi \
+            --min-instances=0 \
+            --max-instances=10 \
+            --concurrency=80 \
+            --timeout=300 \
+            --session-affinity \
+            --allow-unauthenticated \
+            --set-env-vars="NODE_ENV=production,FIREBASE_PROJECT_ID=${PROJECT_ID}" \
+            --set-secrets="${{ steps.secrets.outputs.args }}"
+
+          SERVICE_URL="$(gcloud run services describe "${SERVICE_NAME}" \
+            --region="${REGION}" \
+            --project="${PROJECT_ID}" \
+            --format='value(status.url)')"
+          SERVICE_URL="${SERVICE_URL%/}"
+          HOSTING_URL="https://${PROJECT_ID}.web.app"
+          FIREBASE_APP_URL="https://${PROJECT_ID}.firebaseapp.com"
+          LIVE_WS_ORIGIN="${SERVICE_URL/https:\/\//wss:\/\/}"
+          CORS_ALLOWED="${SERVICE_URL},${HOSTING_URL},${FIREBASE_APP_URL}"
+          if [[ -n "${{ vars.EXTRA_ORIGINS }}" ]]; then
+            CORS_ALLOWED="${CORS_ALLOWED},${{ vars.EXTRA_ORIGINS }}"
+          fi
+
+          gcloud run services update "${SERVICE_NAME}" \
+            --region="${REGION}" \
+            --project="${PROJECT_ID}" \
+            --update-env-vars="^|^APP_URL=${HOSTING_URL}|CORS_ALLOWED_ORIGINS=${CORS_ALLOWED}|LIVE_WS_ORIGIN=${LIVE_WS_ORIGIN}"
+
+          echo "service_url=${SERVICE_URL}" >> "${GITHUB_OUTPUT}"
+          echo "hosting_url=${HOSTING_URL}" >> "${GITHUB_OUTPUT}"
+          echo "live_ws_origin=${LIVE_WS_ORIGIN}" >> "${GITHUB_OUTPUT}"
+
+      - name: Run full live smoke tests
+        run: |
+          set -euo pipefail
+          BASE="${{ steps.deploy.outputs.service_url }}"
+
+          echo "Checking /api/health..."
+          HEALTH="$(curl -fsS "${BASE}/api/health")"
+          echo "${HEALTH}"
+          echo "${HEALTH}" | grep -q '"ok":true'
+
+          echo "Checking public routes return 200..."
+          for p in / /portal /verify /card /share /sw.js /manifest.webmanifest /robots.txt /.well-known/assetlinks.json; do
+            CODE="$(curl -s -o /dev/null -w "%{http_code}" "${BASE}${p}")"
+            echo "  ${p} -> ${CODE}"
+            test "${CODE}" = "200"
+          done
+
+          echo "Checking / has zero admin route leaks..."
+          LEAKS="$(curl -fsS "${BASE}/" | grep -cE 'se-erp-console-9d23|/admin"' || true)"
+          echo "  leak count -> ${LEAKS}"
+          test "${LEAKS}" -eq 0
+
+          echo "Checking /se-erp-console-9d23 headers..."
+          ADMIN_HEADERS="$(curl -sS -o /dev/null -D - "${BASE}/se-erp-console-9d23")"
+          echo "${ADMIN_HEADERS}" | grep -iq '^HTTP/.* 200'
+          echo "${ADMIN_HEADERS}" | grep -iq 'x-robots-tag:.*noindex'
+          echo "${ADMIN_HEADERS}" | grep -iq 'cache-control:.*no-store'
+
+          echo "Checking /admin redirects 302 to /..."
+          OLD_HEADERS="$(curl -sS -o /dev/null -D - "${BASE}/admin")"
+          echo "${OLD_HEADERS}" | grep -iq '^HTTP/.* 302'
+          echo "${OLD_HEADERS}" | grep -iq '^location: /'
+
+          echo "Checking missing chunk returns 404 text/plain no-store..."
+          MISS_HEADERS="$(curl -sS -o /dev/null -D - "${BASE}/chunk-DOES-NOT-EXIST.js")"
+          echo "${MISS_HEADERS}" | grep -iq '^HTTP/.* 404'
+          echo "${MISS_HEADERS}" | grep -iq 'content-type:.*text/plain'
+          echo "${MISS_HEADERS}" | grep -iq 'cache-control:.*no-store'
+
+          echo "Checking unauthenticated POST /api/ai/chat returns 401..."
+          AI_CODE="$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -d '{"message":"hi"}' "${BASE}/api/ai/chat")"
+          echo "  POST /api/ai/chat -> ${AI_CODE}"
+          test "${AI_CODE}" = "401"
+
+          echo "All live smoke tests PASSED."
+
+      - name: Write deployment summary
+        run: |
+          {
+            echo "### SOHEL ENTERPRISE ERP — Cloud Run Deployment"
+            echo "- **Cloud Run URL:** ${{ steps.deploy.outputs.service_url }}"
+            echo "- **Short URL (Firebase Hosting):** ${{ steps.deploy.outputs.hosting_url }}"
+            echo "- **Live Voice WS Origin:** \`${{ steps.deploy.outputs.live_ws_origin }}\`"
+            echo "- **Region:** \`${REGION}\`"
+            echo "- **Image:** \`${{ steps.image.outputs.uri }}\`"
+          } >> "${GITHUB_STEP_SUMMARY}"

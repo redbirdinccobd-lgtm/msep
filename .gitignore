@@ -45,3 +45,17 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Android / TWA signing & build artifacts
+*.jks
+*.keystore
+keystore.properties
+android-admin/local.properties
+android-admin/.gradle/
+android-admin/build/
+android-admin/app/build/
+android-admin/app/release/
+android-admin/.cxx/
+android-admin/keystores/
+*.apk
+*.aab
